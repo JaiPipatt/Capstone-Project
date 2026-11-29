@@ -76,6 +76,9 @@ class AlgoNode(Node):
         self.declare_parameter('rate', 10.0)                # Hz
         self.declare_parameter('max_linear', 0.049)         # m/s, real top speed (50 RPM / 5.333)
         self.declare_parameter('max_angular', 1.0)          # rad/s
+        self.declare_parameter('min_angular', 0.0)          # rad/s, slowest turn in place that
+        #                                                     still moves the wheels (real motors)
+        self.declare_parameter('min_linear', 0.0)           # m/s, slowest drive that still moves
         self.declare_parameter('goal_tolerance', 0.01)      # m, pre-dock and dock positions
         self.declare_parameter('waypoint_tolerance', 0.02)  # m, intermediate grid nodes
         self.declare_parameter('heading_tolerance', 0.05)   # rad
@@ -96,6 +99,8 @@ class AlgoNode(Node):
         pose_topic = self.get_parameter('pose_topic').value
         self.max_linear = self.get_parameter('max_linear').value
         self.max_angular = self.get_parameter('max_angular').value
+        self.min_angular = self.get_parameter('min_angular').value
+        self.min_linear = self.get_parameter('min_linear').value
         self.tolerance = self.get_parameter('goal_tolerance').value
         self.wp_tolerance = self.get_parameter('waypoint_tolerance').value
         self.heading_tolerance = self.get_parameter('heading_tolerance').value
@@ -245,14 +250,16 @@ class AlgoNode(Node):
                 if offset is not None:
                     self.replan(task, st, None, 'off_track', offset)
                     return cmd
-            return self.drive_to(pose, target)
+            return self.drive_to(pose, target, slow_down=last)
 
         if st['phase'] == 'adjust':
             err = wrap_angle(task.goal[2] - pose[2])
             if abs(err) < self.heading_tolerance:
                 st['phase'] = 'approach'
                 return cmd
-            cmd.angular.z = self.clamp(2.0 * err, self.max_angular)
+            w = self.clamp(2.0 * err, self.max_angular)
+            # near the goal heading 2*err is too slow to move the real motors
+            cmd.angular.z = math.copysign(max(abs(w), self.min_angular), w)
             return cmd
 
         if st['phase'] == 'approach':
@@ -262,7 +269,8 @@ class AlgoNode(Node):
                 st['phase'] = 'done'
                 self.get_logger().info(f'{m} docked')
                 return cmd
-            cmd.linear.x = self.clamp(-0.5 * ex, self.max_linear)  # negative: back in
+            v = self.clamp(-0.5 * ex, self.max_linear)  # negative: back in
+            cmd.linear.x = math.copysign(max(abs(v), self.min_linear), v)
             cmd.angular.z = self.clamp(-2.0 * eth, self.max_angular)
             return cmd
 
@@ -329,15 +337,24 @@ class AlgoNode(Node):
     def now(self):
         return self.get_clock().now().nanoseconds * 1e-9
 
-    def drive_to(self, pose, target):
-        # turn toward the point, drive forward once roughly facing it
+    def drive_to(self, pose, target, slow_down=True):
+        """Turn toward the point, drive forward once roughly facing it.
+
+        slow_down: brake toward the point (the route's last waypoint). Intermediate grid
+        waypoints are passed at full speed, otherwise the module stops at every node.
+        Speeds never drop below min_linear / min_angular, which the real motors need.
+        """
         cmd = Twist()
         x, y, yaw = pose
         dist = math.hypot(target[0] - x, target[1] - y)
         heading_error = wrap_angle(math.atan2(target[1] - y, target[0] - x) - yaw)
-        cmd.angular.z = self.clamp(2.0 * heading_error, self.max_angular)
+        w = self.clamp(2.0 * heading_error, self.max_angular)
         if abs(heading_error) < 0.3:
-            cmd.linear.x = min(self.max_linear, 0.5 * dist)
+            v = min(self.max_linear, 0.5 * dist) if slow_down else self.max_linear
+            cmd.linear.x = max(v, self.min_linear)
+            cmd.angular.z = w                 # steering while the wheels already turn
+        else:
+            cmd.angular.z = math.copysign(max(abs(w), self.min_angular), w)  # turn in place
         return cmd
 
     @staticmethod

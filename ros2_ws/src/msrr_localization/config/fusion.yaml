@@ -8,8 +8,9 @@ fusion_node:
     rate: 30.0                        # Hz
     camera_delay: 0.03                # s, exposure + USB before the frame arrives
     encoder_delay: 0.02               # s, STM32 -> ESP32 -> WiFi
-    encoder_v_sign: 1.0               # -1 if driving forward shows negative linear.x
-    encoder_w_sign: 1.0               # -1 if turning left (CCW from above) shows negative angular.z
+    encoder_v_sign: -1.0              # firmware reports encoders opposite to cmd_vel (robot_config.h:52);
+                                      # measured 2026-11-27: forward cmd -> negative linear.x
+    encoder_w_sign: -1.0              # clockwise cmd (w<0) -> positive angular.z
     max_dead_reckoning: 1.0           # s on encoders only (tag hidden) before output stops
     publish_tf: true                  # world -> module_i/base_link_fused
     # noise model

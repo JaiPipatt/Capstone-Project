@@ -23,6 +23,11 @@ A module whose pose is older than pose_timeout is stopped until it is seen again
 A navigating module that makes no progress for stuck_timeout, or drifts more
 than offtrack_distance off its route (wheel slip), gets a new grid route from
 where it is (replan.py); after max_replans / max_offtrack_replans it is failed.
+Goals and pre-dock points are kept in the root's frame. At the start of each round
+that frame (the anchor) is fitted to where the root and the modules docked so far
+really are, and the round's routes are planned from the modules' current poses. If
+the structure moves more than reanchor_distance / reanchor_angle during a round,
+goals and routes are redone and moving modules navigate again.
 Moving modules do not avoid each other yet.
 """
 import math
@@ -35,11 +40,11 @@ from sensor_msgs.msg import JointState
 from visualization_msgs.msg import Marker, MarkerArray
 
 from msrr_control.assembly import assign_modules_to_slots, docking_tasks
-from msrr_control.navigation import plan_routes
+from msrr_control.navigation import make_grid, neighbours, route_to
 from msrr_control.replan import off_track, Replanner, StuckDetector
 from msrr_control.topology import (
-    check_topology, coordinates_from_frame, coordinates_to_frame, find_root, Topology,
-    unfold, wrap_angle)
+    check_topology, coordinates_from_frame, coordinates_to_frame, find_root, fit_anchor,
+    Topology, unfold, wrap_angle)
 from msrr_control.wheel_dock import WheelDocker
 
 PHASE_COLOR = {
@@ -80,6 +85,10 @@ class AlgoNode(Node):
         #                                                     still moves the wheels (real motors)
         self.declare_parameter('min_linear', 0.0)           # m/s, slowest drive that still moves
         self.declare_parameter('goal_tolerance', 0.01)      # m, pre-dock and dock positions
+        self.declare_parameter('dock_tolerance', 0.002)     # m, how far short of the slot an
+        #                                                     end (T/B) docking may stop
+        self.declare_parameter('approach_lookahead', 0.05)  # m, steering out sideways error
+        #                                                     while backing in; smaller = harder
         self.declare_parameter('waypoint_tolerance', 0.02)  # m, intermediate grid nodes
         self.declare_parameter('heading_tolerance', 0.05)   # rad
         self.declare_parameter('module_width', 0.107)       # m, centre-to-centre when docked
@@ -92,6 +101,9 @@ class AlgoNode(Node):
         self.declare_parameter('max_replans', 3)            # per module, then it is failed
         self.declare_parameter('offtrack_distance', 0.03)   # m sideways off the route; 0 = off
         self.declare_parameter('max_offtrack_replans', 10)  # per module, then it is failed
+        self.declare_parameter('reanchor_distance', 0.02)   # m the assembled structure may move
+        self.declare_parameter('reanchor_angle', 0.1)       # rad  before goals and routes are
+        #                                                     redone mid-round; 0 = off
         # Target shape, one 'u,cu,v,cv' string per connection (slot u face cu -> slot v face cv)
         self.declare_parameter('connections', ['1,B,0,T', '2,B,0,L'])
 
@@ -102,6 +114,8 @@ class AlgoNode(Node):
         self.min_angular = self.get_parameter('min_angular').value
         self.min_linear = self.get_parameter('min_linear').value
         self.tolerance = self.get_parameter('goal_tolerance').value
+        self.dock_tolerance = self.get_parameter('dock_tolerance').value
+        self.approach_lookahead = self.get_parameter('approach_lookahead').value
         self.wp_tolerance = self.get_parameter('waypoint_tolerance').value
         self.heading_tolerance = self.get_parameter('heading_tolerance').value
         self.width = self.get_parameter('module_width').value
@@ -115,6 +129,8 @@ class AlgoNode(Node):
         self.max_replans = self.get_parameter('max_replans').value
         self.offtrack_distance = self.get_parameter('offtrack_distance').value
         self.max_offtrack_replans = self.get_parameter('max_offtrack_replans').value
+        self.reanchor_distance = self.get_parameter('reanchor_distance').value
+        self.reanchor_angle = self.get_parameter('reanchor_angle').value
         self.replanner = None    # made with the plan
         connections = [parse_connection(c) for c in self.get_parameter('connections').value]
 
@@ -128,6 +144,8 @@ class AlgoNode(Node):
         self.rounds = None   # list of rounds, each a list of DockingTask
         self.routes = {}     # module -> world waypoints
         self.round_idx = 0
+        self.started_round = -1   # round whose routes have been planned
+        self.anchor = None        # world pose of the root frame the goals are placed in
         self.state = {}      # module -> {'phase': ..., 'wp': index}
         self.nav_grid = None     # navigation.Grid, for drawing
         self.slot_world = {}     # slot -> world pose of the target slot
@@ -167,18 +185,21 @@ class AlgoNode(Node):
                 if t.action[1] in ('L', 'R'):
                     gx, gy, _ = t.goal
                     t.pre_dock = (2 * t.pre_dock[0] - gx, 2 * t.pre_dock[1] - gy, t.pre_dock[2])
-        self.nav_grid, self.routes = plan_routes(
-            self.rounds, f, root, slots, modules, m_root, self.grid)
-        self.root, self.slot_of = root, {m: s for s, m in f.items()}
+        self.root, self.m_root = root, m_root
+        self.slots = slots
+        self.slot_of = {m: s for s, m in f.items()}
+        # goals and pre-dock points live in the root frame; world copies follow the anchor
+        self.local = {t.action[0]: (slots[self.slot_of[t.action[0]]],
+                                    coordinates_to_frame(modules[m_root], t.pre_dock))
+                      for tasks in self.rounds for t in tasks}
+        self.apply_anchor(modules[m_root])
         self.replanner = Replanner(self.nav_grid, slots, self.max_replans,
                                    self.max_offtrack_replans)
 
-        self.slot_world = {s: coordinates_from_frame(modules[m_root], p) for s, p in slots.items()}
-        slot_of = {m: s for s, m in f.items()}
         self.slot_round = {root: -1}
         for i, tasks in enumerate(self.rounds):
             for t in tasks:
-                self.slot_round[slot_of[t.action[0]]] = i
+                self.slot_round[self.slot_of[t.action[0]]] = i
 
         log = self.get_logger()
         log.info(f'root slot {root} -> {m_root}; mapping '
@@ -187,6 +208,81 @@ class AlgoNode(Node):
             log.info(f'round {i}: ' + ', '.join(str(t.action) for t in tasks))
             for t in tasks:
                 self.state[t.action[0]] = {'phase': 'navigate', 'wp': 0}
+
+    # ------------------------------------------------------------ anchor (structure pose)
+    def assembled(self):
+        """Modules already in place: the root and every module docked so far."""
+        return [self.m_root] + [t.action[0] for tasks in self.rounds[:self.round_idx]
+                                for t in tasks if self.state[t.action[0]]['phase'] == 'done']
+
+    def measured_anchor(self):
+        """World pose of the root frame, fitted to where the assembled modules are now."""
+        ms = self.assembled()
+        return fit_anchor([self.slots[self.slot_of.get(m, self.root)] for m in ms],
+                          [self.poses[m] for m in ms], self.width / 2)
+
+    def apply_anchor(self, anchor):
+        """Move every slot goal, pre-dock point and the grid to the root frame at `anchor`."""
+        self.anchor = anchor
+        self.slot_world = {s: coordinates_from_frame(anchor, p) for s, p in self.slots.items()}
+        for tasks in self.rounds:
+            for t in tasks:
+                goal, pre = self.local[t.action[0]]
+                t.goal = coordinates_from_frame(anchor, goal)
+                t.pre_dock = coordinates_from_frame(anchor, pre)
+        self.nav_grid = make_grid(anchor, self.grid,
+                                  [p[:2] for p in self.poses.values()]
+                                  + [t.pre_dock[:2] for tasks in self.rounds for t in tasks])
+        if self.replanner is not None:
+            self.replanner.grid = self.nav_grid
+
+    def route(self, m, pre_dock):
+        """Grid route from m's current pose.
+
+        Assembled slots are blocked; the cells touching them and the cells of idle
+        modules are avoided unless there is no other way.
+        """
+        filled = {self.replanner.slot_node[self.slot_of.get(a, self.root)]
+                  for a in self.assembled()}
+        moving = {t.action[0] for t in self.rounds[self.round_idx]}
+        idle = {self.nav_grid.to_node(p) for o, p in self.poses.items()
+                if o not in moving and o not in self.assembled()}
+        return route_to(self.nav_grid, self.poses[m], pre_dock, filled,
+                        neighbours(filled), idle)
+
+    def start_round(self, tasks, reason):
+        """(Re)anchor to the structure as measured now and plan routes for `tasks`."""
+        self.apply_anchor(self.measured_anchor())
+        x, y, th = self.anchor
+        self.get_logger().info(f'round {self.round_idx + 1}: {reason}, structure at '
+                               f'({x:.3f}, {y:.3f}, {math.degrees(th):.1f} deg)')
+        for t in tasks:
+            m = t.action[0]
+            st = self.state[m]
+            if st['phase'] in ('done', 'failed'):
+                continue
+            route = self.route(m, t.pre_dock)
+            if route is None:
+                st['phase'] = 'failed'
+                self.get_logger().error(f'{m}: no grid route to its pre-dock point: failed')
+                continue
+            self.routes[m] = route
+            st.update(phase='navigate', wp=0)
+            st.pop('docker', None)
+            if self.stuck is not None:
+                self.stuck.reset(m)
+
+    def structure_moved(self):
+        """(distance, angle) the structure moved since the last anchor, if over the limits."""
+        if self.reanchor_distance <= 0.0 and self.reanchor_angle <= 0.0:
+            return None
+        new = self.measured_anchor()
+        dist = math.hypot(new[0] - self.anchor[0], new[1] - self.anchor[1])
+        turn = abs(wrap_angle(new[2] - self.anchor[2]))
+        if ((self.reanchor_distance > 0.0 and dist > self.reanchor_distance)
+                or (self.reanchor_angle > 0.0 and turn > self.reanchor_angle)):
+            return dist, turn
+        return None
 
     def step(self):
         commands = {m: Twist() for m in self.modules}
@@ -204,10 +300,23 @@ class AlgoNode(Node):
 
         if self.rounds is not None and self.round_idx < len(self.rounds):
             tasks = self.rounds[self.round_idx]
+            assembled_stale = stale & set(self.assembled())
+            if self.started_round != self.round_idx:
+                if not assembled_stale:
+                    self.started_round = self.round_idx
+                    self.start_round(tasks, 'start')
+                tasks = []        # wait for a fresh pose of the structure
+            elif not assembled_stale:
+                moved = self.structure_moved()
+                if moved is not None:
+                    self.get_logger().warn(
+                        f'structure moved {moved[0]:.3f} m / {math.degrees(moved[1]):.1f} deg:'
+                        ' re-anchoring goals and routes')
+                    self.start_round(tasks, 're-anchor')
             for t in tasks:
                 if t.action[0] not in stale:
                     commands[t.action[0]] = self.task_command(t)
-            if all(self.state[t.action[0]]['phase'] == 'done' for t in tasks):
+            if tasks and all(self.state[t.action[0]]['phase'] == 'done' for t in tasks):
                 self.round_idx += 1
                 self.get_logger().info(f'round {self.round_idx} done')
                 if self.round_idx == len(self.rounds):
@@ -256,6 +365,11 @@ class AlgoNode(Node):
             err = wrap_angle(task.goal[2] - pose[2])
             if abs(err) < self.heading_tolerance:
                 st['phase'] = 'approach'
+                if self.stuck is not None:
+                    self.stuck.reset(m)
+                ex, ey, eth = coordinates_to_frame(task.goal, pose)
+                self.get_logger().info(f'{m} approach from goal frame ({ex:+.4f}, {ey:+.4f}, '
+                                       f'{math.degrees(eth):+.1f} deg)')
                 return cmd
             w = self.clamp(2.0 * err, self.max_angular)
             # near the goal heading 2*err is too slow to move the real motors
@@ -263,15 +377,21 @@ class AlgoNode(Node):
             return cmd
 
         if st['phase'] == 'approach':
-            # error in the goal's frame: drive along x, hold the heading
-            ex, _, eth = coordinates_to_frame(task.goal, pose)
-            if abs(ex) < self.tolerance:
+            # error in the goal's frame: back in along x, steering out the sideways error
+            ex, ey, eth = coordinates_to_frame(task.goal, pose)
+            pressed = (self.stuck is not None and abs(ex) < self.tolerance
+                       and self.stuck.update(m, pose, self.now()))   # touching, cannot close
+            if ex < self.dock_tolerance or pressed:
                 st['phase'] = 'done'
                 self.get_logger().info(f'{m} docked')
+                self.get_logger().info(f'{m} dock error in goal frame ({ex:+.4f}, {ey:+.4f}, '
+                                       f'{math.degrees(eth):+.1f} deg)')
                 return cmd
             v = self.clamp(-0.5 * ex, self.max_linear)  # negative: back in
             cmd.linear.x = math.copysign(max(abs(v), self.min_linear), v)
-            cmd.angular.z = self.clamp(-2.0 * eth, self.max_angular)
+            # backing toward a point approach_lookahead behind on the goal's x axis
+            heading = math.atan2(ey, self.approach_lookahead)
+            cmd.angular.z = self.clamp(-2.0 * wrap_angle(eth - heading), self.max_angular)
             return cmd
 
         if st['phase'] == 'wheel_dock':
@@ -436,15 +556,16 @@ class AlgoNode(Node):
                 m = t.action[0]
                 mid = self.modules.index(m)
                 st = self.state[m]
-                route = self.marker('routes', mid, Marker.LINE_STRIP, color,
-                                    1.0 if current else 0.3, z=0.005)
-                route.scale.x = 0.004
-                route.points = self.points(self.routes[m])
-                add(route)
+                if m in self.routes:      # planned when its round starts
+                    route = self.marker('routes', mid, Marker.LINE_STRIP, color,
+                                        1.0 if current else 0.3, z=0.005)
+                    route.scale.x = 0.004
+                    route.points = self.points(self.routes[m])
+                    add(route)
                 pre = self.marker('pre_dock', mid, Marker.SPHERE, color, 0.8, t.pre_dock, 0.005)
                 pre.scale.x = pre.scale.y = pre.scale.z = 0.015
                 add(pre)
-                if current and st['phase'] == 'navigate':
+                if current and st['phase'] == 'navigate' and m in self.routes:
                     wp = self.marker('waypoint', mid, Marker.SPHERE, (1.0, 1.0, 1.0), 1.0,
                                      (*self.routes[m][st['wp']], 0.0), 0.01)
                     wp.scale.x = wp.scale.y = wp.scale.z = 0.02

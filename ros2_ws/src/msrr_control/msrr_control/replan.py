@@ -23,7 +23,7 @@ No ROS in this file.
 """
 import math
 
-from msrr_control.navigation import astar
+from msrr_control.navigation import neighbours, route_to
 from msrr_control.topology import wrap_angle
 
 
@@ -94,20 +94,8 @@ class Replanner:
             return None
         self.count[(module, reason)] = n + 1
 
-        start = self.grid.to_node(pose)
-        goal = self.grid.to_node(pre_dock)
         blocked = {self.slot_node[s] for s in filled_slots}
         avoid = {self.grid.to_node(p) for p in other_poses}
         if stuck_target is not None:
-            stuck_node = self.grid.to_node(stuck_target)
-            if stuck_node not in (start, goal):
-                avoid.add(stuck_node)
-
-        for extra in (avoid, set()):
-            try:
-                nodes = astar(self.grid, start, goal, blocked | extra)
-            except ValueError:
-                continue
-            return ([tuple(pose[:2])] + [self.grid.to_world(nd) for nd in nodes]
-                    + [tuple(pre_dock[:2])])
-        return None
+            avoid.add(self.grid.to_node(stuck_target))
+        return route_to(self.grid, pose, pre_dock, blocked, neighbours(blocked), avoid)

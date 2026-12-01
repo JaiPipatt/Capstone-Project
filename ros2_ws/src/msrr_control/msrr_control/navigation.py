@@ -66,6 +66,35 @@ def astar(grid, start, goal, blocked=()):
     raise ValueError(f'no grid path from {start} to {goal}')
 
 
+def neighbours(nodes):
+    """The 4 grid nodes around each node, minus the nodes themselves.
+
+    A cell is exactly one body wide, so a module on a node next to an assembled slot
+    touches it, and its corners swing into it when it turns there.
+    """
+    ring = {(i + di, j + dj) for i, j in nodes
+            for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1))}
+    return ring - set(nodes)
+
+
+def route_to(grid, pose, target, blocked=(), *avoid):
+    """World route [pose, grid nodes..., target], or None if there is no grid path.
+
+    blocked: nodes never used (assembled slots). avoid: sets of nodes used only if
+    there is no other way, most important first; when no path is found the last set
+    is dropped and it tries again. Start and target nodes are always allowed.
+    """
+    start, goal = grid.to_node(pose), grid.to_node(target)
+    tiers = [set(a) - {start, goal} for a in avoid]
+    for k in range(len(tiers), -1, -1):
+        try:
+            nodes = astar(grid, start, goal, set(blocked).union(*tiers[:k]))
+        except ValueError:
+            continue
+        return [tuple(pose[:2])] + [grid.to_world(n) for n in nodes] + [tuple(target[:2])]
+    return None
+
+
 def plan_routes(task_rounds, f, root, slots, modules, m_tau, cell):
     """World waypoints for every moving module: start -> grid nodes -> pre_dock.
 

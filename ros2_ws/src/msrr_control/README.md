@@ -54,6 +54,21 @@ ros2 launch msrr_control algo_sim.launch.py gazebo:=false
 The controller waits until every module has reported a pose, then plans and
 runs the assembly. Log line `assembly finished` means done.
 
+## Test: move the docked structure mid-assembly
+
+```bash
+ros2 launch msrr_control shift_test.launch.py                       # 20 deg, (0.05, -0.04) m
+ros2 launch msrr_control shift_test.launch.py angle:=30 dx:=0.0 dy:=0.08
+```
+
+Gazebo, RViz and the controller start as in `algo_sim.launch.py`. When round
+`after_round` (default 1) is done, the `shift_test` node moves the root and every
+module docked so far as one block in Gazebo (rotate `angle` deg about the root,
+then shift by `dx`, `dy` m). `algo_node` logs `structure moved ...: re-anchoring`
+and the remaining modules dock onto the moved structure. At `assembly finished`,
+`shift_test` prints each module's pose relative to the root next to its target slot.
+`gui:=false rviz:=false` runs it without windows.
+
 ## Run the assembly on the real modules
 
 Before: hotspot and micro-ROS agent running, modules on (see
@@ -170,11 +185,15 @@ ros2 run msrr_control algo_node --ros-args --params-file src/msrr_control/config
 | `rate` | `10.0` | control rate [Hz] |
 | `max_linear` | `0.049` | top speed [m/s] |
 | `max_angular` | `1.0` | top turn rate [rad/s] |
-| `goal_tolerance` | `0.01` | pre-dock / dock position tolerance [m] |
+| `goal_tolerance` | `0.01` | pre-dock / wheel-dock position tolerance [m] |
+| `dock_tolerance` | `0.002` | how far short of the slot an end (`T`/`B`) dock may stop [m] |
+| `approach_lookahead` | `0.05` | `approach` steers out sideways error toward a point this far behind on the slot axis [m] |
 | `waypoint_tolerance` | `0.02` | intermediate grid node tolerance [m] |
 | `heading_tolerance` | `0.05` | heading tolerance [rad] |
 | `module_width` | `0.107` | centre-to-centre distance when docked [m] |
 | `grid` | `0.107` | navigation cell size [m]; keep equal to `module_width` |
+| `reanchor_distance` | `0.02` | the docked structure may move this far [m] during a round before goals and routes are redone; `0` = off |
+| `reanchor_angle` | `0.1` | same, for turning [rad] |
 | `connections` | `['1,B,0,T', '2,B,0,L']` | target shape, see below |
 
 ### Describing the target shape
@@ -263,11 +282,16 @@ safely; start it farther away.
 2. Each moving module in a round: `navigate` to the pre-dock point, then
    - end docking (`T`/`B`): `adjust` heading, `approach` straight in;
    - wheel-face docking (`L`/`R`): `wheel_dock` = pivot, straight, pivot, straight (`wheel_dock_plan.py` plans, `wheel_dock.py` runs it).
-3. Moving modules do not avoid each other yet.
+3. Goals follow the structure: slots and pre-dock points are stored in the root's frame.
+   At the start of each round that frame is fitted to the live poses of the root and
+   every module docked so far, and the round's routes are planned from where the
+   moving modules are now. If the structure is pushed more than `reanchor_distance` /
+   `reanchor_angle` mid-round, goals and routes are redone (log `structure moved ...`).
+4. Moving modules do not avoid each other yet.
 
 ## Tests
 
 ```bash
 cd ros2_ws/src/msrr_control
-python -m pytest test/test_wheel_dock.py test/test_assembly_planner.py test/test_navigation.py
+python -m pytest test/test_wheel_dock.py test/test_assembly_planner.py test/test_navigation.py \n  test/test_replan.py test/test_anchor.py
 ```

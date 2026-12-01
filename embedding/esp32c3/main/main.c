@@ -309,6 +309,11 @@ void app_main(void)
 #if defined(CONFIG_MICRO_ROS_ESP_NETIF_WLAN) && (WIFI_TX_POWER_QDBM > 0)
     esp_wifi_set_max_tx_power(WIFI_TX_POWER_QDBM);   /* weak-antenna SuperMini fix */
 #endif
+#if defined(CONFIG_MICRO_ROS_ESP_NETIF_WLAN)
+    /* Default is modem power-save: ~100 ms extra latency and dropped UDP.
+     * The robot runs on a battery but the radio is not the big load. */
+    ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
+#endif
 #endif
 
     if (!kin_wheels_valid(&KIN)) {

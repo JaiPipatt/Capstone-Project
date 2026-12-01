@@ -5,7 +5,7 @@ tag_pose_node:
     height: 720
     exposure: -1               # 100 us units (lower = less blur, darker); -1 = auto
     # '<tag id>:<module>', one per module. Tags not listed are drawn red in RViz.
-    tag_map: ['1:module_1', '2:module_2', '3:module_3']
+    tag_map: ['0:module_0', '1:module_1', '2:module_2', '3:module_3']
     pose_topic: tag/odom       # -> /module_i/tag/odom (algo_real.yaml reads this)
     world_frame: world
     # Floor frame from two fixed tags, '<tag id>:<x m>:<y m>', re-fitted every frame.

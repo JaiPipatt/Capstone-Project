@@ -1,7 +1,7 @@
 """
 Start the simulation and drive one module with the keyboard.
 
-    ros2 launch msrr_control teleop.launch.py module:=module_1 num_modules:=3
+    ros2 launch msrr_control teleop.launch.py module:=module_0 num_modules:=3
 
 sim:=false skips Gazebo (e.g. to drive the real robot: start the micro-ROS
 agent, see communcation/README.md, and the module ESP32s subscribe directly).
@@ -26,7 +26,7 @@ def generate_launch_description():
     sim_launch = PathJoinSubstitution([FindPackageShare('my_robot_description'), 'launch', 'sim.launch.py'])
 
     return LaunchDescription([
-        DeclareLaunchArgument('module', default_value='module_1', description='Module to drive'),
+        DeclareLaunchArgument('module', default_value='module_0', description='Module to drive'),
         DeclareLaunchArgument('sim', default_value='true', description='Start the Gazebo simulation'),
         DeclareLaunchArgument('gui', default_value='true', description='Open the Gazebo window'),
         DeclareLaunchArgument('num_modules', default_value='3', description='Number of modules to spawn'),

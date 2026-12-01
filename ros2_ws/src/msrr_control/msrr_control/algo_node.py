@@ -84,6 +84,10 @@ class AlgoNode(Node):
         self.declare_parameter('min_angular', 0.0)          # rad/s, slowest turn in place that
         #                                                     still moves the wheels (real motors)
         self.declare_parameter('min_linear', 0.0)           # m/s, slowest drive that still moves
+        self.declare_parameter('has_wheel_encoder', True)   # False: no joint_states yet (real
+        #                                                     hardware without encoders); wheel_dock
+        #                                                     then only has to turn a whole multiple
+        #                                                     of pi/2, not match an absolute angle
         self.declare_parameter('goal_tolerance', 0.01)      # m, pre-dock and dock positions
         self.declare_parameter('dock_tolerance', 0.002)     # m, how far short of the slot an
         #                                                     end (T/B) docking may stop
@@ -113,6 +117,7 @@ class AlgoNode(Node):
         self.max_angular = self.get_parameter('max_angular').value
         self.min_angular = self.get_parameter('min_angular').value
         self.min_linear = self.get_parameter('min_linear').value
+        self.has_wheel_encoder = self.get_parameter('has_wheel_encoder').value
         self.tolerance = self.get_parameter('goal_tolerance').value
         self.dock_tolerance = self.get_parameter('dock_tolerance').value
         self.approach_lookahead = self.get_parameter('approach_lookahead').value
@@ -134,7 +139,7 @@ class AlgoNode(Node):
         self.replanner = None    # made with the plan
         connections = [parse_connection(c) for c in self.get_parameter('connections').value]
 
-        self.modules = [f'module_{i}' for i in range(1, n + 1)]
+        self.modules = [f'module_{i}' for i in range(n)]
         self.shape = Topology(n, connections)
         check_topology(self.shape, self.width)
 
@@ -425,12 +430,18 @@ class AlgoNode(Node):
 
     # ------------------------------------------------------------ wheel-face docking
     def wheel_angle(self, module, face):
+        if not self.has_wheel_encoder:
+            # no encoder yet (hardware marked with tape instead): treat the wheel angle
+            # as a fixed reference so the plan only has to turn it a whole multiple of
+            # pi/2 (the face's 4-fold symmetry) -- the tape mark ends up back where it
+            # started instead of at some absolute angle we have no way to measure.
+            return 0.0
         joint = 'left_wheel_joint' if face == 'L' else 'right_wheel_joint'
         return self.joints[module][joint][0]
 
     def wheel_dock_start(self, task, st):
         m, face, parent, _ = task.action
-        if m not in self.joints or parent not in self.joints:
+        if self.has_wheel_encoder and (m not in self.joints or parent not in self.joints):
             self.get_logger().warn(f'{m}: waiting for joint_states of {m} and {parent} '
                                    'for wheel-face docking', throttle_duration_sec=5.0)
             return Twist()

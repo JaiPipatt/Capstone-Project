@@ -2,7 +2,7 @@
 
     ros2 launch my_robot_description sim.launch.py num_modules:=3 gui:=true
 
-Each module i (1..N) lives in namespace module_i with its own
+Each module i (0..N-1) lives in namespace module_i with its own
 robot_state_publisher, controller_manager and controllers.
 Modules start in a row along y, spaced by `spacing` metres.
 """
@@ -31,9 +31,9 @@ def spawn_modules(context):
 
     prev_controller = None
 
-    for i in range(1, num_modules + 1):
+    for i in range(num_modules):
         ns = f'module_{i}'
-        y = (i - 1 - (num_modules - 1) / 2) * spacing  # centered row
+        y = (i - (num_modules - 1) / 2) * spacing  # centered row
 
         robot_description = ParameterValue(
             Command(['xacro ', xacro_file, f' namespace:={ns}']),

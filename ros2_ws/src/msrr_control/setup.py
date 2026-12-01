@@ -31,6 +31,7 @@ setup(
         'console_scripts': [
             'algo_node = msrr_control.algo_node:main',
             'assembly_planner = msrr_control.assembly_planner:main',
+            'shift_test = msrr_control.shift_test:main',
         ],
     },
 )

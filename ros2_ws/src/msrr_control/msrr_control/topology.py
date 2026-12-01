@@ -94,6 +94,27 @@ def coordinates_from_frame(p_i, p_ji):
             y + s * p_ji[0] + c * p_ji[1],
             wrap_angle(th + p_ji[2]))
 
+
+def fit_anchor(local, world, k=0.05):
+    """World pose of the frame that best maps `local` poses onto measured `world` poses.
+
+    local, world: lists of (x, y, theta) for the same modules (slot pose in the root
+    frame, measured world pose). 2D least-squares rigid fit of the centres; each heading
+    also votes, as a point k [m] ahead of its centre, so one module alone gives its pose.
+    """
+    n = len(local)
+    lx, ly = sum(p[0] for p in local) / n, sum(p[1] for p in local) / n
+    wx, wy = sum(p[0] for p in world) / n, sum(p[1] for p in world) / n
+    dot = cross = 0.0
+    for a, b in zip(local, world):
+        ax, ay, bx, by = a[0] - lx, a[1] - ly, b[0] - wx, b[1] - wy
+        dot += ax * bx + ay * by + k * k * math.cos(b[2] - a[2])
+        cross += ax * by - ay * bx + k * k * math.sin(b[2] - a[2])
+    th = math.atan2(cross, dot)
+    c, s = math.cos(th), math.sin(th)
+    return (wx - (c * lx - s * ly), wy - (s * lx + c * ly), th)
+
+
 def coordinates_to_frame(p_ref, p):
     # pose p expressed in the frame of p_ref (shift, then rotate by -theta_ref)
     dx, dy = p[0] - p_ref[0], p[1] - p_ref[1]

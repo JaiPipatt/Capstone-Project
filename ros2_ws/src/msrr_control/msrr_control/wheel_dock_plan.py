@@ -23,7 +23,7 @@ from dataclasses import dataclass
 import numpy as np
 
 # ------------------------------------------------------------------ constants
-WHEEL_RADIUS = 0.05          # r
+WHEEL_RADIUS = 0.05144       # r (measured: 102.88 mm diameter with the tire on)
 WHEEL_SEPARATION = 0.09665   # W
 BODY = 0.107                 # B, side of the square body
 STEP = math.pi / 2           # face symmetry: wheel angle only matters mod pi/2

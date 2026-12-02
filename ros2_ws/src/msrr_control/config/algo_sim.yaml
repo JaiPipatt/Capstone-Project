@@ -8,6 +8,10 @@ algo_node:
     max_angular: 1.0                # rad/s
     goal_tolerance: 0.01            # m, pre-dock and dock positions
     dock_tolerance: 0.002           # m, how far short of the slot an end (T/B) dock may stop
+    dock_overshoot: 0.01            # m past the slot = overshot (bad dock): back out, retry
+    dock_lateral_tolerance: 0.01    # m sideways off the slot an end dock may finish with
+    dock_heading_tolerance: 0.1     # rad off the slot heading an end dock may finish with
+    max_dock_retries: 2             # bad end docks retried from the pre-dock, then failed
     approach_lookahead: 0.05        # m, steers out sideways error while backing in
     waypoint_tolerance: 0.02        # m, intermediate grid nodes
     heading_tolerance: 0.05         # rad
@@ -23,6 +27,7 @@ algo_node:
     max_offtrack_replans: 10        # per module, then it is marked failed
     reanchor_distance: 0.02         # m the assembled structure may move mid-round before
     reanchor_angle: 0.1             # rad  goals and routes are redone; 0 = off
+    reanchor_window: 1.0            # s, move judged on the median over this window; 0 = off
     # Target shape: 'u,cu,v,cv' = slot u face cu docks to slot v face cv.
     # L-shape, corner at slot 0:  [2]
     #                              |

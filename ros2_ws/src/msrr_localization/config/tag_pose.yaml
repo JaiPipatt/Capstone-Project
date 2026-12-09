@@ -1,0 +1,23 @@
+tag_pose_node:
+  ros__parameters:
+    device: 'C270'             # webcam name (part of), /dev/videoN or index
+    width: 1280                # must match the calibration
+    height: 720
+    exposure: -1               # 100 us units (lower = less blur, darker); -1 = auto
+    # '<tag id>:<module>', one per module. Tags not listed are drawn red in RViz.
+    tag_map: ['0:module_0', '1:module_1', '2:module_2', '3:module_3']
+    pose_topic: tag/odom       # -> /module_i/tag/odom (algo_real.yaml reads this)
+    world_frame: world
+    # Floor frame from two fixed tags, '<tag id>:<x m>:<y m>', re-fitted every frame.
+    # Tag 10 top-left of the view = origin, x right, y up; tag 14 bottom-right,
+    # 163.5 cm right and 76 cm down from tag 10 (centre to centre).
+    # [] = use homography_file instead.
+    anchors: ['10:0.0:0.0', '14:1.635:-0.76']
+    anchor_smoothing: 0.1      # 0..1, weight of the newest anchor detection (they do not move)
+    homography_file: ~/.ros/msrr_floor_homography.yaml   # from tag_calibrate, if no anchors
+    m_per_px: 0.001            # only used when homography_file does not exist
+    heading_offset: 0.0        # rad, module forward = tag front + offset
+    lost_after: 0.5            # s without detection before a tag is dropped
+    publish_image: true        # /tag/debug_image for RViz
+    image_scale: 0.5
+    image_every: 2             # every n-th frame

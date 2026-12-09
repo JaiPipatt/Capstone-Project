@@ -19,7 +19,7 @@
     left_wheel_names: [left_wheel_joint]
     right_wheel_names: [right_wheel_joint]
     wheel_separation: 0.09665  # contact-patch centers, from the meshes
-    wheel_radius: 0.05
+    wheel_radius: 0.05144  # measured: 102.88 mm diameter with the tire on
     use_stamped_vel: false
     publish_rate: 50.0
     # Frames get the namespace as prefix automatically (module_1/odom, ...).

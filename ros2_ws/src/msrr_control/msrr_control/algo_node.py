@@ -30,7 +30,9 @@ the structure moves more than reanchor_distance / reanchor_angle during a round,
 goals and routes are redone and moving modules navigate again.
 Moving modules do not avoid each other yet.
 """
+from collections import deque
 import math
+import statistics
 
 from geometry_msgs.msg import Point, Twist
 from nav_msgs.msg import Odometry
@@ -91,6 +93,13 @@ class AlgoNode(Node):
         self.declare_parameter('goal_tolerance', 0.01)      # m, pre-dock and dock positions
         self.declare_parameter('dock_tolerance', 0.002)     # m, how far short of the slot an
         #                                                     end (T/B) docking may stop
+        self.declare_parameter('dock_overshoot', 0.01)      # m past the slot that counts as
+        #                                                     overshooting (a bad dock)
+        self.declare_parameter('dock_lateral_tolerance', 0.01)  # m sideways off the slot
+        self.declare_parameter('dock_heading_tolerance', 0.1)   # rad off the slot heading
+        #                                                     an end dock may finish with
+        self.declare_parameter('max_dock_retries', 2)       # bad end docks backed out of and
+        #                                                     retried, then the module is failed
         self.declare_parameter('approach_lookahead', 0.05)  # m, steering out sideways error
         #                                                     while backing in; smaller = harder
         self.declare_parameter('waypoint_tolerance', 0.02)  # m, intermediate grid nodes
@@ -108,6 +117,9 @@ class AlgoNode(Node):
         self.declare_parameter('reanchor_distance', 0.02)   # m the assembled structure may move
         self.declare_parameter('reanchor_angle', 0.1)       # rad  before goals and routes are
         #                                                     redone mid-round; 0 = off
+        self.declare_parameter('reanchor_window', 1.0)      # s of structure pose the move is
+        #                                                     judged on (median, so one bad tag
+        #                                                     reading cannot trigger); 0 = off
         # Target shape, one 'u,cu,v,cv' string per connection (slot u face cu -> slot v face cv)
         self.declare_parameter('connections', ['1,B,0,T', '2,B,0,L'])
 
@@ -120,6 +132,10 @@ class AlgoNode(Node):
         self.has_wheel_encoder = self.get_parameter('has_wheel_encoder').value
         self.tolerance = self.get_parameter('goal_tolerance').value
         self.dock_tolerance = self.get_parameter('dock_tolerance').value
+        self.dock_overshoot = self.get_parameter('dock_overshoot').value
+        self.dock_lateral_tolerance = self.get_parameter('dock_lateral_tolerance').value
+        self.dock_heading_tolerance = self.get_parameter('dock_heading_tolerance').value
+        self.max_dock_retries = self.get_parameter('max_dock_retries').value
         self.approach_lookahead = self.get_parameter('approach_lookahead').value
         self.wp_tolerance = self.get_parameter('waypoint_tolerance').value
         self.heading_tolerance = self.get_parameter('heading_tolerance').value
@@ -136,6 +152,7 @@ class AlgoNode(Node):
         self.max_offtrack_replans = self.get_parameter('max_offtrack_replans').value
         self.reanchor_distance = self.get_parameter('reanchor_distance').value
         self.reanchor_angle = self.get_parameter('reanchor_angle').value
+        self.reanchor_window = self.get_parameter('reanchor_window').value
         self.replanner = None    # made with the plan
         connections = [parse_connection(c) for c in self.get_parameter('connections').value]
 
@@ -151,6 +168,7 @@ class AlgoNode(Node):
         self.round_idx = 0
         self.started_round = -1   # round whose routes have been planned
         self.anchor = None        # world pose of the root frame the goals are placed in
+        self.anchor_samples = deque()   # (time, measured anchor) since the last anchor
         self.state = {}      # module -> {'phase': ..., 'wp': index}
         self.nav_grid = None     # navigation.Grid, for drawing
         self.slot_world = {}     # slot -> world pose of the target slot
@@ -255,9 +273,10 @@ class AlgoNode(Node):
         return route_to(self.nav_grid, self.poses[m], pre_dock, filled,
                         neighbours(filled), idle)
 
-    def start_round(self, tasks, reason):
-        """(Re)anchor to the structure as measured now and plan routes for `tasks`."""
-        self.apply_anchor(self.measured_anchor())
+    def start_round(self, tasks, reason, anchor=None):
+        """(Re)anchor to the structure (`anchor`, or as measured now), route `tasks`."""
+        self.apply_anchor(anchor if anchor is not None else self.measured_anchor())
+        self.anchor_samples.clear()
         x, y, th = self.anchor
         self.get_logger().info(f'round {self.round_idx + 1}: {reason}, structure at '
                                f'({x:.3f}, {y:.3f}, {math.degrees(th):.1f} deg)')
@@ -278,15 +297,31 @@ class AlgoNode(Node):
                 self.stuck.reset(m)
 
     def structure_moved(self):
-        """(distance, angle) the structure moved since the last anchor, if over the limits."""
+        """(distance, angle, new anchor) if the structure moved over the limits.
+
+        Judged on the median of the anchors measured over the last reanchor_window s,
+        and only once a whole window has been seen since the last anchor: a flickering
+        or jumping tag reading has to hold for most of the window to count.
+        """
         if self.reanchor_distance <= 0.0 and self.reanchor_angle <= 0.0:
             return None
-        new = self.measured_anchor()
+        now = self.now()
+        m = self.measured_anchor()
+        # heading relative to the current anchor, so the median does not split at +-pi
+        self.anchor_samples.append(
+            (now, (m[0], m[1], self.anchor[2] + wrap_angle(m[2] - self.anchor[2]))))
+        if self.reanchor_window > 0.0:
+            if now - self.anchor_samples[0][0] < self.reanchor_window:
+                return None                        # not a whole window yet
+            while now - self.anchor_samples[0][0] > self.reanchor_window:
+                self.anchor_samples.popleft()
+        new = tuple(statistics.median_low(a[i] for _, a in self.anchor_samples) for i in range(3))
+        new = (new[0], new[1], wrap_angle(new[2]))
         dist = math.hypot(new[0] - self.anchor[0], new[1] - self.anchor[1])
         turn = abs(wrap_angle(new[2] - self.anchor[2]))
         if ((self.reanchor_distance > 0.0 and dist > self.reanchor_distance)
                 or (self.reanchor_angle > 0.0 and turn > self.reanchor_angle)):
-            return dist, turn
+            return dist, turn, new
         return None
 
     def step(self):
@@ -317,7 +352,7 @@ class AlgoNode(Node):
                     self.get_logger().warn(
                         f'structure moved {moved[0]:.3f} m / {math.degrees(moved[1]):.1f} deg:'
                         ' re-anchoring goals and routes')
-                    self.start_round(tasks, 're-anchor')
+                    self.start_round(tasks, 're-anchor', moved[2])
             for t in tasks:
                 if t.action[0] not in stale:
                     commands[t.action[0]] = self.task_command(t)
@@ -382,20 +417,31 @@ class AlgoNode(Node):
             return cmd
 
         if st['phase'] == 'approach':
-            # error in the goal's frame: back in along x, steering out the sideways error
+            # error in the goal's frame. The goal's +x (T face) points at the parent when
+            # docking with T, away from it when docking with B, and the pre-dock point is
+            # one cell out from the parent: a B dock backs in from ex > 0, a T dock drives
+            # in forward from ex < 0. `remaining` is the distance still to go either way.
             ex, ey, eth = coordinates_to_frame(task.goal, pose)
-            pressed = (self.stuck is not None and abs(ex) < self.tolerance
+            sign = -1.0 if task.action[1] == 'T' else 1.0
+            remaining = sign * ex
+            if remaining < -self.dock_overshoot:
+                return self.dock_retry(task, st, ex, ey, eth, 'overshot the slot')
+            pressed = (self.stuck is not None and remaining < self.tolerance
                        and self.stuck.update(m, pose, self.now()))   # touching, cannot close
-            if ex < self.dock_tolerance or pressed:
+            if remaining < self.dock_tolerance or pressed:
+                if (abs(ey) > self.dock_lateral_tolerance
+                        or abs(eth) > self.dock_heading_tolerance):
+                    return self.dock_retry(task, st, ex, ey, eth, 'misaligned at the slot')
                 st['phase'] = 'done'
                 self.get_logger().info(f'{m} docked')
                 self.get_logger().info(f'{m} dock error in goal frame ({ex:+.4f}, {ey:+.4f}, '
                                        f'{math.degrees(eth):+.1f} deg)')
                 return cmd
-            v = self.clamp(-0.5 * ex, self.max_linear)  # negative: back in
+            v = self.clamp(-0.5 * ex, self.max_linear)  # B: negative, back in; T: forward
             cmd.linear.x = math.copysign(max(abs(v), self.min_linear), v)
-            # backing toward a point approach_lookahead behind on the goal's x axis
-            heading = math.atan2(ey, self.approach_lookahead)
+            # toward a point approach_lookahead out on the goal's x axis, on the side the
+            # module comes from (the sign flips with the driving direction)
+            heading = sign * math.atan2(ey, self.approach_lookahead)
             cmd.angular.z = self.clamp(-2.0 * wrap_angle(eth - heading), self.max_angular)
             return cmd
 
@@ -403,6 +449,26 @@ class AlgoNode(Node):
             return self.wheel_dock_step(task, st)
 
         return cmd  # done or failed
+
+    def dock_retry(self, task, st, ex, ey, eth, why):
+        """Bad end dock: back out to the pre-dock point and try again, or fail."""
+        m = task.action[0]
+        st['dock_retries'] = st.get('dock_retries', 0) + 1
+        err = f'({ex:+.4f}, {ey:+.4f}, {math.degrees(eth):+.1f} deg)'
+        route = (self.route(m, task.pre_dock)
+                 if st['dock_retries'] <= self.max_dock_retries else None)
+        if route is None:
+            st['phase'] = 'failed'
+            self.get_logger().error(f'{m} {why}, error in goal frame {err}: '
+                                    'no dock retry left: failed')
+            return Twist()
+        self.routes[m] = route
+        st.update(phase='navigate', wp=0)
+        if self.stuck is not None:
+            self.stuck.reset(m)
+        self.get_logger().warn(f'{m} {why}, error in goal frame {err}: backing out to retry '
+                               f'({st["dock_retries"]}/{self.max_dock_retries})')
+        return Twist()
 
     # ------------------------------------------------------------ stuck -> replan
     def replan(self, task, st, stuck_target, reason, offset=0.0):

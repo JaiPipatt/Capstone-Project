@@ -14,6 +14,7 @@ setup(
         ('share/' + package_name, ['package.xml']),
         ('share/' + package_name + '/launch', glob('launch/*.launch.py')),
         ('share/' + package_name + '/config', glob('config/*.yaml')),
+        ('share/' + package_name + '/rviz', glob('rviz/*.rviz')),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -28,7 +29,9 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'algo_node = msrr_control.algo_node:main'
+            'algo_node = msrr_control.algo_node:main',
+            'assembly_planner = msrr_control.assembly_planner:main',
+            'shift_test = msrr_control.shift_test:main',
         ],
     },
 )

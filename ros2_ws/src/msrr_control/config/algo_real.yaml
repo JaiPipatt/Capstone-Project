@@ -1,0 +1,47 @@
+algo_node:
+  ros__parameters:
+    num_modules: 4
+    pose_topic: fused/odom          # camera + encoders (msrr_localization fusion_node);
+                                    # tag/odom = camera only (localization.launch.py fusion:=false)
+    rate: 10.0                      # Hz
+    max_linear: 0.0505              # m/s (50 RPM motor / 5.333 wheel gear * 0.05144 m wheel radius,
+                                    # measured: 102.88 mm diameter with the tire on)
+    max_angular: 1.0                # rad/s (measured: the modules top out near 0.56)
+    min_linear: 0.01                # m/s, slowest drive (measured: 0.005-0.01 still moves)
+    has_wheel_encoder: false         # no encoder yet (marked with tape instead): wheel_dock only
+                                    # has to turn a whole multiple of 90 deg, not match an angle
+    min_angular: 0.3                # rad/s, slowest in-place turn; at 0.107
+                                    # the motors did not move and module_1 never reached
+                                    # heading_tolerance, so it never started reversing
+    goal_tolerance: 0.01            # m, pre-dock and dock positions
+    dock_tolerance: 0.002           # m, how far short of the slot an end (T/B) dock may stop
+    approach_lookahead: 0.05        # m, steers out sideways error while backing in
+    waypoint_tolerance: 0.02        # m, intermediate grid nodes
+    heading_tolerance: 0.05         # rad
+    module_width: 0.107             # m, centre-to-centre when docked
+    pose_timeout: 0.5               # s, stop a module with no pose (fusion keeps
+                                    # publishing 1 s on encoders when the tag is hidden)
+    world_frame: world              # frame of the poses (RViz)
+    grid: 0.107                     # m, keep equal to module_width so slots sit on grid nodes
+    stuck_timeout: 5.0              # s with no progress before replanning; 0 = off
+    stuck_distance: 0.01            # m of travel that counts as progress
+    stuck_turn: 0.1                 # rad of turning that counts as progress
+    max_replans: 3                  # per module, then it is marked failed
+    offtrack_distance: 0.03         # m sideways off the route (wheel slip) -> replan; 0 = off
+    max_offtrack_replans: 10        # per module, then it is marked failed
+    reanchor_distance: 0.02         # m the assembled structure may move mid-round before
+    reanchor_angle: 0.1             # rad  goals and routes are redone; 0 = off
+    # Target shape: 'u,cu,v,cv' = slot u face cu docks to slot v face cv.
+
+    # L-shape, corner at slot 0:  [2]
+    #                              |
+    #                             [0]-[1]
+
+    # connections: ['1,B,0,T', '2,B,0,L']
+
+    # U-shape, corner at slot 0:  [2]
+    #                              |
+    #                             [0]-[1]
+    #                              |
+    #                             [3]
+    connections: ['1,B,0,T', '2,L,0,L', '3,B,0,B']

@@ -2,7 +2,7 @@
 
     ros2 launch my_robot_description sim.launch.py num_modules:=3 gui:=true
 
-Each module i (1..N) lives in namespace module_i with its own
+Each module i (0..N-1) lives in namespace module_i with its own
 robot_state_publisher, controller_manager and controllers.
 Modules start in a row along y, spaced by `spacing` metres.
 """
@@ -29,9 +29,11 @@ def spawn_modules(context):
     bridge_args = ['/clock@rosgraph_msgs/msg/Clock[ignition.msgs.Clock']
     bridge_remaps = []
 
-    for i in range(1, num_modules + 1):
+    prev_controller = None
+
+    for i in range(num_modules):
         ns = f'module_{i}'
-        y = (i - 1 - (num_modules - 1) / 2) * spacing  # centered row
+        y = (i - (num_modules - 1) / 2) * spacing  # centered row
 
         robot_description = ParameterValue(
             Command(['xacro ', xacro_file, f' namespace:={ns}']),
@@ -59,17 +61,25 @@ def spawn_modules(context):
         )
         actions.append(spawn)
 
-        # Controllers start only after this module exists in Gazebo
+        # All controller_managers live inside the single Gazebo process, and
+        # pluginlib's class loader is not thread-safe: loading the same
+        # controller library for several modules at once makes all but one fail
+        # with "no factory exists". So spawners run strictly one after another:
+        # module 1's after its model exists, module i's after module i-1's
+        # spawner exits (spawner itself waits for /<ns>/controller_manager).
         controllers = Node(
             package='controller_manager',
             executable='spawner',
             arguments=['-c', f'/{ns}/controller_manager',
+                       '--controller-manager-timeout', '60',
                        'joint_state_broadcaster',
                        'diff_drive_controller',
                        'head_position_controller'],
             output='screen'
         )
-        actions.append(RegisterEventHandler(OnProcessExit(target_action=spawn, on_exit=[controllers])))
+        trigger = spawn if prev_controller is None else prev_controller
+        actions.append(RegisterEventHandler(OnProcessExit(target_action=trigger, on_exit=[controllers])))
+        prev_controller = controllers  
 
         # Ground truth from Gazebo -> /module_i/ground_truth/odom and /tf
         bridge_args += [

@@ -1,0 +1,2585 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{textcomp}
+\usepackage{parskip}
+\usepackage{graphicx}
+\usepackage{setspace}
+\usepackage{float}
+\usepackage[section]{placeins}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{pgfgantt}
+\usepackage{enumitem}
+\usepackage{amsmath,amssymb}
+\usepackage{siunitx}
+\usepackage{tabularx}
+\usepackage{qrcode}
+\usepackage[hidelinks]{hyperref}
+\usetikzlibrary{positioning, arrows.meta, fit, backgrounds, calc}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\renewcommand{\arraystretch}{1.35}
+\captionsetup{font=small,labelfont=bf,skip=6pt}
+\setlist[itemize]{topsep=2pt,itemsep=2pt,parsep=0pt,leftmargin=1.5em}
+\sisetup{detect-weight=true, detect-family=true}
+\emergencystretch=3em
+
+% Gantt chart styles (Section~\ref{sec:gantt})
+\definecolor{ganttpast}{HTML}{8FC98F}
+\definecolor{ganttnow}{HTML}{F5A25D}
+\definecolor{ganttnext}{HTML}{DADADA}
+\ganttset{
+	gantt style/.style={
+		time slot format=isodate, x unit=0.045cm, y unit title=0.45cm,
+		y unit chart=0.335cm, hgrid={*1{black!8}}, vgrid={*6{draw=none}, *1{black!12}},
+		title/.append style={draw=black!40, fill=black!6},
+		title label font=\scriptsize, bar label font=\scriptsize,
+		milestone label font=\scriptsize, group label font=\scriptsize\bfseries,
+		bar height=0.55, bar/.append style={draw=black!50},
+		group/.append style={fill=black!65, draw=none}, group height=0.25,
+		group right shift=0, group left shift=0, group top shift=0.4,
+		milestone left shift=-2, milestone right shift=2,
+		milestone/.append style={draw=black!60},
+		vrule/.append style={draw=red!70!black, dashed, thick},
+		vrule label font=\scriptsize\bfseries\color{red!70!black},
+	},
+	gpast/.style={bar/.append style={fill=ganttpast}, milestone/.append style={fill=ganttpast}},
+	gnow/.style={bar/.append style={fill=ganttnow}, milestone/.append style={fill=ganttnow},
+		bar label font=\scriptsize\bfseries, milestone label font=\scriptsize\bfseries},
+	gnext/.style={bar/.append style={fill=ganttnext}, milestone/.append style={fill=ganttnext}},
+}
+% Colours for the teleoperation / embedded diagrams (Section~\ref{sec:teleop-architecture})
+\definecolor{pcblue}{RGB}{225,236,250}
+\definecolor{espgreen}{RGB}{226,243,228}
+\definecolor{stmorange}{RGB}{253,236,220}
+\definecolor{hwgray}{RGB}{238,238,238}
+\definecolor{linkred}{RGB}{170,40,40}
+
+\DeclareRobustCommand{\ganttkey}[1]{\tikz[baseline=-0.6ex]\fill[#1, draw=black!50] (0,-0.12) rectangle (0.35,0.12);}
+
+% Placeholder-safe figure: grey box until the image exists.
+\providecommand{\figOrBox}[2]{%
+  \IfFileExists{#2}{\includegraphics[width=#1]{#2}}%
+  {\fbox{\parbox[c][0.3\textheight][c]{\dimexpr#1-2\fboxsep-2\fboxrule\relax}{\centering\small TODO: \detokenize{#2}}}}}
+
+\begin{document}
+
+%---------------------------------------------------------------- title page --
+% Cover from Proposal.tex (ISE format), retitled for the progress report.
+\begin{titlepage}
+\centering
+\setstretch{1.0}
+\vspace*{0cm}
+
+{\Large\bfseries Capstone Design Project I\par}
+\vspace{0.3cm}
+{\large Final Report\par}
+
+\vspace{0.6cm}
+\includegraphics[width=3.2cm]{../image/chula_eng_logo.png}\par
+\vspace{0.6cm}
+
+{\Large\bfseries A Modular Self-Reconfigurable Robot (MSRR)\\[0.35em]
+for Search and Space Exploration\par}
+
+\vspace{0.7cm}
+{Submitted to the\par}
+{Project Committee appointed by the\par}
+{International School of Engineering (ISE)\par}
+{Faculty of Engineering, Chulalongkorn University\par}
+
+\vspace{0.6cm}
+{\bfseries Project Advisors\par}
+\vspace{0.35cm}
+{Asst.\ Prof.\ Paulo Fernando Rocha Garcia, Ph.D.\par}
+{Asst.\ Prof.\ Surat Kwanmuang, Ph.D.\par}
+
+\vspace{0.6cm}
+{\bfseries Submitted By\par}
+\vspace{0.45cm}
+\begin{tabular}{@{}l@{\hspace{2em}}l@{}}
+Kittivut Pipattanachaiyapong  & 6638019121 \\
+Krin Kaweewongsonthorn        & 6638027121 \\
+Pakapol Kijsupanont           & 6638172421 \\
+Phattharamon Sukvivatn        & 6638178221 \\
+\end{tabular}
+
+\vfill
+{\footnotesize 1/2026: 2147498 Capstone Design Project I\par}
+{\footnotesize Robotics and Artificial Intelligence Engineering (International
+Program)\par}
+{\footnotesize International School of Engineering (ISE), Faculty of Engineering,\par}
+{\footnotesize Chulalongkorn University\par}
+\end{titlepage}
+
+% ================================================================
+\section{Project Timeline}
+% ================================================================
+
+\begin{itemize}
+	\item \textbf{Completed:} Project concept, objectives, literature review, and
+	      phased system architecture established.
+	\item \textbf{In progress:} Phase A --- single-module locomotion, sensing,
+	      communication, and simulation baseline.
+	\item \textbf{Next:} Phase B --- EP-Face docking, task-oriented
+	      reconfiguration, and simple assembled locomotion.
+\end{itemize}
+
+% ================================================================
+\section{Project Phases}
+% ================================================================
+
+\subsection{Phase A}
+External perception and computation. Develop the mechanically homogeneous
+module, differential-drive locomotion, joint control, odometry, and
+module-to-commander communication. Validate the module and physics twin before
+physical docking is introduced.
+
+\subsection{Phase B}
+Docking and task-oriented reconfiguration. Add the electropermanent EP-Face
+connectors, infrared alignment, and connector-state feedback. Extend the
+reconfiguration pipeline with task assignment, parallel assembly sequencing,
+and selection from a library of feasible configurations.
+
+\subsection{Phase C}
+Onboard perception with external computation. Mount a monocular RGB camera and
+an $8\times8$ multi-zone ToF sensor on the leader module. Estimate obstacle
+geometry and traversability locally, while transmitting sensor data to an
+external computer for processing.
+
+\subsection{Phase D}
+Fully onboard perception and computation. Move the perception and
+configuration-selection pipeline onto a coordinator module using an embedded
+compute board. Close the perceive--select--reconfigure--traverse loop on
+hardware without external localisation or computation.
+
+\clearpage
+% ================================================================
+\section{Gantt Chart}
+\label{sec:gantt}
+% ================================================================
+
+Task schedule from the team Notion timeline (as of 10~Dec~2026), grouped by phase.
+
+\begin{figure}[H]
+\centering\scriptsize
+\resizebox{\linewidth}{!}{%
+\begin{ganttchart}[gantt style]{2026-08-17}{2027-03-21}
+\gantttitlecalendar{year, month=shortname} \\
+\ganttgroup{Phase A --- Locomotion, sensing and communication}{2026-08-28}{2027-01-04} \\
+\ganttbar[gpast]{(Phase\_A\_1) Electronics Planning/ Trade Study}{2026-08-28}{2026-09-30} \\
+\ganttmilestone[gpast]{MILESTONE - Proposal submission}{2026-08-28} \\
+\ganttbar[gpast]{Module design Mechanic Draft 1 (CAD)}{2026-08-28}{2026-09-17} \\
+\ganttbar[gpast]{Module design Mechanic Draft 1 (FAB) Draft\_1}{2026-09-18}{2026-10-12} \\
+\ganttbar[gpast]{(sim) export URDF to gazebo, controller and locomotion}{2026-09-25}{2026-10-08} \\
+\ganttmilestone[gpast]{MILESTONE - First progress report}{2026-09-25} \\
+\ganttbar[gpast]{(Phase\_A\_1) Part Ordering/Shipping}{2026-10-01}{2026-10-15} \\
+\ganttbar[gpast]{Control board and firmware}{2026-10-01}{2026-10-10} \\
+\ganttbar[gpast]{Power, Main Board PCB Designing}{2026-10-01}{2026-10-15} \\
+\ganttbar[gpast]{Gear and Shaft Print Testing and Redesign}{2026-10-05}{2026-10-25} \\
+\ganttbar[gpast]{(sim) Implement Reconfiguration planning}{2026-10-09}{2026-11-03} \\
+\ganttbar[gnow]{(sim) Navigation and avoidance with known coordinate}{2026-10-09}{2026-10-21} \\
+\ganttbar[gpast]{Basic Locomotion Testing}{2026-10-13}{2026-10-20} \\
+\ganttbar[gpast]{(Phase\_A\_1) Testing}{2026-10-16}{2026-11-21} \\
+\ganttbar[gpast]{(real) Localization and navigation from camera}{2026-10-23}{2026-11-03} \\
+\ganttmilestone[gpast]{MILESTONE - Second progress report}{2026-10-23} \\
+\ganttbar[gpast]{(real) Implement Reconfiguration planning}{2026-11-04}{2026-11-18} \\
+\ganttbar[gnow]{low level control + Sensing IMU Encoder (Dev board)}{2026-11-08}{2026-11-21} \\
+\ganttbar[gnow]{Connector FAB (EP-Face) (1)}{2026-11-15}{2026-11-30} \\
+\ganttbar[gnow]{Power, Main Board PCB FAB + Part Ordering}{2026-11-15}{2026-12-04} \\
+\ganttbar[gnow]{UWB \& Radio link wifi testing (Dev board)}{2026-11-25}{2026-12-08} \\
+\ganttbar[gnext]{Power, Main Board Testing}{2026-12-05}{2026-12-18} \\
+\ganttbar[gnow]{Radio link and protocol}{2026-12-08}{2026-12-21} \\
+\ganttbar[gnext]{Connector design (EP-Face)}{2026-12-19}{2027-01-04} \\
+\ganttgroup{Phase B --- Docking and task-oriented reconfiguration}{2026-10-01}{2027-03-14} \\
+\ganttbar[gpast]{EP Research and Face Design}{2026-10-01}{2026-10-25} \\
+\ganttbar[gpast]{EP Face Part Ordering}{2026-10-26}{2026-11-10} \\
+\ganttbar[gnow]{(sim) urdf add contact face}{2026-11-05}{2026-11-18} \\
+\ganttbar[gnow]{EP Face 1st Test}{2026-11-11}{2027-01-16} \\
+\ganttbar[gnow]{Contract face testing}{2026-11-13}{2026-11-26} \\
+\ganttmilestone[gpast]{MILESTONE - Draft final report}{2026-11-18} \\
+\ganttbar[gpast]{(sim) precision docking with self alignment}{2026-11-20}{2026-12-03} \\
+\ganttbar[gpast]{MILESTONE - Final presentation}{2026-11-22}{2026-12-03} \\
+\ganttbar[gnow]{Locomotion with contact face testing}{2026-11-27}{2026-12-10} \\
+\ganttbar[gnow]{(real) Reconfiguration planning with precision docking}{2026-12-04}{2026-12-17} \\
+\ganttbar[gnext]{IR Face Design}{2026-12-04}{2026-12-18} \\
+\ganttmilestone[gnow]{MILESTONE - Final report (Project I)}{2026-12-10} \\
+\ganttbar[gnext]{Assembled gaits, PPO training}{2026-12-11}{2027-01-03} \\
+\ganttbar[gnext]{Configuration library}{2026-12-11}{2026-12-27} \\
+\ganttbar[gnext]{EP-Face build and characterisation}{2026-12-11}{2027-01-03} \\
+\ganttbar[gnext]{IR alignment and docking}{2026-12-11}{2026-12-27} \\
+\ganttbar[gnext]{IR Face Part Ordering}{2027-01-01}{2027-01-11} \\
+\ganttbar[gnext]{IR 1st test}{2027-01-12}{2027-01-25} \\
+\ganttbar[gnext]{In-Wheel (EP and IR) Board Designing}{2027-02-01}{2027-02-14} \\
+\ganttbar[gnext]{In-Wheel (EP and IR) Board FAB + Part Ordering}{2027-02-15}{2027-02-28} \\
+\ganttbar[gnext]{In-Wheel (EP and IR) Board Testing}{2027-03-01}{2027-03-14}
+\ganttvrule{Today (10 Dec)}{2026-12-10}
+\end{ganttchart}}
+\caption{Project I schedule (Phases A--B). \ganttkey{ganttpast}~Completed \quad \ganttkey{ganttnow}~In progress \quad \ganttkey{ganttnext}~Upcoming; dashed line marks the report date.}
+\label{fig:gantt-ab}
+\end{figure}
+
+\begin{figure}[H]
+\centering\scriptsize
+\resizebox{\linewidth}{!}{%
+\begin{ganttchart}[gantt style]{2026-12-07}{2027-04-30}
+\gantttitlecalendar{year, month=shortname} \\
+\ganttgroup{Phase C --- Onboard perception, external computation}{2026-12-13}{2027-03-05} \\
+\ganttbar[gnext]{(sim) Environment classification}{2026-12-13}{2027-01-18} \\
+\ganttbar[gnext]{(sim) onboard perception obstacle avoidance and navigation}{2026-12-13}{2026-12-31} \\
+\ganttbar[gnext]{Onboard perception testing}{2026-12-24}{2027-01-06} \\
+\ganttbar[gnext]{(Real) Onboard Perception nav and configuration planning}{2027-01-01}{2027-01-18} \\
+\ganttbar[gnext]{Locomotion, Planning with internal Perception (IR and UWB)}{2027-01-03}{2027-01-31} \\
+\ganttbar[gnext]{Camera and ToF integration}{2027-01-04}{2027-02-12} \\
+\ganttbar[gnext]{Inductive Encoder Designing}{2027-01-05}{2027-01-20} \\
+\ganttbar[gnext]{Policy training on held-out params}{2027-01-11}{2027-02-26} \\
+\ganttbar[gnext]{Obstacle state to configuration}{2027-01-18}{2027-03-05} \\
+\ganttbar[gnext]{(sim) Configuration lookup table}{2027-01-19}{2027-02-01} \\
+\ganttbar[gnext]{Inductive Encoder FAB + Part Ordering}{2027-01-21}{2027-02-10} \\
+\ganttbar[gnext]{Terrain and traversability pipeline}{2027-01-25}{2027-03-05} \\
+\ganttbar[gnext]{(Real) environment adaptation}{2027-02-02}{2027-02-28} \\
+\ganttbar[gnext]{Inductive Encoder Testing}{2027-02-11}{2027-02-28} \\
+\ganttbar[gnext]{MILESTONE - Phase C evaluation}{2027-03-01}{2027-03-05} \\
+\ganttgroup{Phase D --- Fully onboard perception and computation}{2027-01-21}{2027-04-30} \\
+\ganttbar[gnext]{PCB for CM5 Designing}{2027-01-21}{2027-02-04} \\
+\ganttbar[gnext]{PCB for CM5 Designing FAB + Part Ordering}{2027-02-05}{2027-02-18} \\
+\ganttbar[gnext]{Compute module bring-up}{2027-02-15}{2027-03-19} \\
+\ganttbar[gnext]{CM5 with RGBD and TOF Testing}{2027-02-19}{2027-03-04} \\
+\ganttbar[gnext]{Onboard Odometry with no camera testing}{2027-02-22}{2027-03-11} \\
+\ganttbar[gnext]{Onboard odometry, drop VICON}{2027-02-22}{2027-04-02} \\
+\ganttbar[gnext]{(sim) local interaction to reorganize (concept)}{2027-03-01}{2027-04-09} \\
+\ganttbar[gnext]{Full testing internal computation}{2027-03-01}{2027-04-02} \\
+\ganttbar[gnext]{Internal Computation}{2027-03-01}{2027-03-14} \\
+\ganttbar[gnext]{Quantised inference on module}{2027-03-08}{2027-04-09} \\
+\ganttbar[gnext]{MILESTONE - Loop closed on hardware}{2027-04-05}{2027-04-09} \\
+\ganttbar[gnext]{MILESTONE - Final evaluation (Project II)}{2027-04-26}{2027-04-30}
+\end{ganttchart}}
+\caption{Project II schedule (Phases C--D). All tasks upcoming (\ganttkey{ganttnext}).}
+\label{fig:gantt-cd}
+\end{figure}
+
+% ================================================================
+\section{Module CAD Design}
+\label{sec:module-cad-design}
+% ================================================================
+
+The design is based on SMORES-EP \cite{tosun2016} (originally \SI{80}{mm}), scaled to a $100 \times 100 \times 100$\,mm envelope for additional packaging space.
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=0.6\textwidth]{../image/exploded_view.png}
+	\caption{Exploded view of the module.}
+	\label{fig:exploded-view}
+\end{figure}
+
+\begin{figure}[!htbp]
+	\centering
+	\begin{subfigure}[b]{0.40\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/front.png}
+		\caption{Front view.}
+		\label{fig:cad-front}
+	\end{subfigure}
+	\hfill
+	\begin{subfigure}[b]{0.40\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/rear.png}
+		\caption{Rear view.}
+		\label{fig:cad-rear}
+	\end{subfigure}
+	\par\vspace{6pt}
+	\begin{subfigure}[b]{0.40\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/top.png}
+		\caption{Top view.}
+		\label{fig:cad-top}
+	\end{subfigure}
+	\hfill
+	\begin{subfigure}[b]{0.40\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/tilt.png}
+		\caption{Tilted sectional view.}
+		\label{fig:cad-tilt}
+	\end{subfigure}
+	\caption{Module CAD views.}
+	\label{fig:cad-views}
+\end{figure}
+
+% ----------------------------------------------------------------
+\subsection{Assembled Prototype}
+\label{sec:assembled-prototype}
+
+Figure~\ref{fig:real-views} shows the physically
+assembled module, with printed wheels, pan and tilt faces, spur and crown gears,
+and N20 motors mounted in the frame.
+
+\begin{figure}[!htbp]
+	\centering
+	\begin{subfigure}[b]{0.31\textwidth}
+		\centering
+		\includegraphics[width=\linewidth,height=3.4cm,keepaspectratio]{../image/assembled_iso_view.jpg}
+		\caption{Oblique view of the pan face and crown gear.}
+		\label{fig:real-iso}
+	\end{subfigure}
+	\hfill
+	\begin{subfigure}[b]{0.31\textwidth}
+		\centering
+		\includegraphics[width=\linewidth,height=3.4cm,keepaspectratio]{../image/assembled_top_view.jpg}
+		\caption{Top view of wheels, spur gears, and frame.}
+		\label{fig:real-top}
+	\end{subfigure}
+	\hfill
+	\begin{subfigure}[b]{0.31\textwidth}
+		\centering
+		\includegraphics[width=\linewidth,height=3.4cm,keepaspectratio]{../image/assembled_tilt_face.jpg}
+		\caption{Tilt face with EP-magnet openings.}
+		\label{fig:real-tilt}
+	\end{subfigure}
+	\par\vspace{6pt}
+	\begin{subfigure}[b]{0.31\textwidth}
+		\centering
+		\includegraphics[width=\linewidth,height=3.4cm,keepaspectratio]{../image/assembled_motor_mount.jpg}
+		\caption{N20 gearmotor in its printed mount.}
+		\label{fig:real-motor}
+	\end{subfigure}
+	\hfill
+	\begin{subfigure}[b]{0.31\textwidth}
+		\centering
+		\includegraphics[width=\linewidth,height=3.4cm,keepaspectratio]{../image/assembled_workbench.jpg}
+		\caption{Module on the workbench.}
+		\label{fig:real-bench}
+	\end{subfigure}
+	\hfill
+	\begin{subfigure}[b]{0.31\textwidth}
+		\centering
+		\includegraphics[width=\linewidth,height=3.4cm,keepaspectratio]{../image/assembled_size_reference.png}
+		\caption{Module next to a cardboard box for scale.}
+		\label{fig:real-size}
+	\end{subfigure}
+	\caption{Assembled prototype.}
+	\label{fig:real-views}
+\end{figure}
+
+% ----------------------------------------------------------------
+\subsection{Gear Train Design}
+\label{sec:gear-design}
+
+\subsubsection{SMORES-EP Reference Baseline}
+
+The original SMORES-EP gear train was reverse-engineered from published data
+(Table~\ref{tab:smores-ref}). This gives module $m = 1.4$, a spur pitch
+diameter of $1.4 \times 48 = \SI{67.2}{mm}$ (OD $= 1.4 \times 50 = \SI{70}{mm}$),
+and a stage ratio of $48/9 \approx 5.33$.
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=0.5\textwidth]{../image/GearCAD.png}
+	\caption{CAD view of the gear train and motor arrangement (48T spur gears, 9T pinions, 46T crown gear).}
+	\label{fig:cad-gear-train}
+\end{figure}
+
+\begin{table}[H]
+	\centering
+	\caption{Reconstructed SMORES-EP reference parameters.}
+	\label{tab:smores-ref}
+	\begin{tabular}{ll}
+		\toprule
+		\textbf{Parameter} & \textbf{SMORES-EP} \\
+		\midrule
+		Module envelope & $80 \times 80 \times 80$\,mm \\
+		Module $m$      & \num{1.4} \\
+		Spur gear       & 48 teeth (PD \SI{67.2}{mm}, OD \SI{70}{mm}) \\
+		Pinion          & 9 teeth \\
+		Stage ratio     & $48/9 \approx 5.33{:}1$ \\
+		Crown gear      & Same part as spur, used at \SI{90}{\degree} \\
+		Gearbox         & 298:1 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsubsection{Spur Gear and Pinion}
+
+After wall thickness, bearing seats, and running clearance, the \SI{100}{mm}
+envelope allows a maximum spur gear OD of \SI{90}{mm}. The final design keeps the
+SMORES-EP tooth counts (48T spur, 9T pinion) and scales the module from
+$m = 1.4$ to $m = 1.8$, so the spur OD is $m(z+2) = 1.8 \times 50 = \SI{90}{mm}$
+and fills the available diameter exactly. The resulting spur--pinion centre
+distance is $m(z_1+z_2)/2 = 1.8 \times 57 / 2 = \SI{51.3}{mm}$.
+
+Reasons for this choice:
+\begin{itemize}
+	\item \textbf{Ratio preserved.} The $48/9 \approx 5.33{:}1$ stage ratio is
+	      unchanged, so the gearbox selection, the SMORES-EP performance
+	      benchmarks, and the control/firmware tuning all remain valid.
+	\item \textbf{Direct comparability.} Using the same tooth counts as SMORES-EP
+	      means the gear train differs from the reference only in scale.
+	\item \textbf{Larger, stronger teeth.} At $m = 1.8$ the tooth thickness on the
+	      pitch circle is $\pi m/2 \approx \SI{2.83}{mm}$, compared with
+	      \SI{2.14}{mm} for $m = 1.36$. This makes the teeth stronger in FDM nylon
+	      and less sensitive to print tolerances.
+	\item \textbf{Adequate pinion size.} The 9T pinion has an OD of
+	      $1.8 \times 11 = \SI{19.8}{mm}$, about the same as the 12T alternative
+	      (\SI{19.04}{mm}), so there is still enough material around the
+	      motor-shaft bore.
+\end{itemize}
+
+\textbf{Design change from the previous draft.} An earlier draft proposed a
+64T/12T pair at $m = 1.36$ (same 5.33:1 ratio) to reduce pinion undercut and
+raise the contact ratio. This was replaced by the 48T/9T, $m = 1.8$ pair, which
+meshed and turned smoothly in print testing.
+
+\textbf{Pinion undercut.} A 9-tooth pinion at a \SI{20}{\degree} pressure angle is
+well below the theoretical minimum tooth count for no undercut
+($z_{\min} = 2/\sin^2\alpha \approx 17$), so some root undercut is unavoidable.
+SMORES-EP has the same undercut. It was accepted because the printed pair meshes
+and runs smoothly.
+
+\textbf{Motor-shaft D-bore.} The pinions mount on the N20 gearmotor D-shaft.
+The bore was first modelled with a \SI{0.1}{mm} tolerance. To allow for
+shrinkage of printed nylon holes, the D-bore tolerance has since been made
+slightly larger. The revised bore has not yet been print tested.
+
+\subsubsection{Pan/Tilt Crown Gear}
+
+SMORES-EP reuses a spur gear as a crown gear at \SI{90}{\degree}. This design
+instead uses a \textbf{true crown (face) gear} to improve load distribution
+across the mesh. A first attempt at \SI{90}{mm} OD interfered with surrounding
+components (motors, gearboxes, and structural frame), so the crown gear was
+reduced to \SI{84}{mm} OD with 46 teeth and $m = 1.75$ (pitch diameter
+\SI{80.5}{mm}).
+
+\textbf{Tooth proportions.} The crown addendum is the standard
+$h_a = m = \SI{1.75}{mm}$. The dedendum does \emph{not} use the standard
+$h_f = 1.25m = \SI{2.1875}{mm}$; it is set to \SI{2.15}{mm} instead. With the
+\SI{1.8}{mm} addendum of the mating spur gear, this leaves a root clearance of
+\SI{0.35}{mm}.
+
+\textbf{Module mismatch.} The spur gears ($m = 1.8$) and the crown gear
+($m = 1.75$) have different modules. This is an accepted compromise, because the
+spur diameter, crown diameter, and tooth counts are all fixed by packaging and
+ratio constraints. The mismatch is small (about 2.8\,\%). The circular pitch is
+$\pi m = \SI{5.65}{mm}$ for the spur gear and \SI{5.50}{mm} for the crown gear,
+a difference of about \SI{0.16}{mm} per tooth, which is the same order as the
+\SI{0.2}{mm} backlash allowance. Print testing confirmed that the spur--crown
+mesh turns smoothly despite the mismatch.
+
+\subsubsection{Final Gear Parameters}
+
+\begin{table}[H]
+	\centering\small
+	\caption{Final gear train parameters.}
+	\label{tab:final-params}
+	\begin{tabular}{lllllp{4.2cm}}
+		\toprule
+		\textbf{Component} & \textbf{Teeth} & \textbf{Module} & \textbf{PD} & \textbf{OD} & \textbf{Notes} \\
+		\midrule
+		Spur gear ($\times$4) & 48 & \num{1.8} & \SI{86.4}{mm} & \SI{90}{mm} &
+		\SI{5}{mm} face width, bolt holes in web \\
+		\addlinespace
+		Pinion ($\times$4) & 9 & \num{1.8} & \SI{16.2}{mm} & \SI{19.8}{mm} &
+		D-bore tolerance slightly enlarged (not yet print tested); through-bore
+		(pan/tilt) or blind (wheel) \\
+		\addlinespace
+		Crown gear & 46 & \num{1.75} & \SI{80.5}{mm} & \SI{84}{mm} &
+		True face gear; $h_a = \SI{1.75}{mm}$, $h_f = \SI{2.15}{mm}$ \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+Common to all gears: \SI{20}{\degree} pressure angle, \SI{0.2}{mm} backlash, and
+\SI{0.3}{mm} root fillet. The backlash and fillet are deliberate manufacturing
+allowances. The spur--pinion centre distance is \SI{51.3}{mm}. All gears were
+generated with the Fusion~360 spur gear tool and 3D-printed in nylon.
+
+\subsubsection{Drivetrain Architecture}
+
+Four motors each drive a 9T pinion meshing with a 48T spur gear:
+\begin{itemize}
+	\item \textbf{Outer two:} each drives a wheel (differential-drive locomotion).
+	\item \textbf{Inner two:} both mesh with a single crown gear, which works as a
+	      differential:
+	      \begin{itemize}
+	      	\item Both spur gears turning the \emph{same} direction about their
+	      	      shared axis $\rightarrow$ the crown gear does not spin; the whole
+	      	      crown assembly rotates about the shared axis (\textbf{tilt}).
+	      	\item Spur gears turning in \emph{opposite} directions $\rightarrow$
+	      	      the crown gear spins about its own axis (\textbf{pan}).
+	      \end{itemize}
+\end{itemize}
+The crown gear must mesh symmetrically with both inner spur gears. Any
+asymmetry would couple the pan and tilt motions.
+
+\subsubsection{Status}
+
+All gears (48T spur, 9T pinion, and 46T crown) have been printed and tested.
+Both the spur--pinion and spur--crown meshes turn smoothly. The remaining step
+is to print test the revised pinion D-bore on the motor shaft.
+
+% ----------------------------------------------------------------
+\subsection{Outer Wheels}
+
+Two independently driven wheels (\SI{100}{mm} diameter) with NBR N70 O-ring tire groove (\SI{1.5}{mm} cross-section), EP-magnet docking space, and PCB mounting posts.
+
+\begin{figure}[!htbp]
+	\centering
+	\begin{subfigure}[b]{0.45\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/inside_wheel.png}
+		\caption{Interior view (wheel and drivetrain).}
+		\label{fig:cad-inside-wheel}
+	\end{subfigure}
+	\hfill
+	\begin{subfigure}[b]{0.45\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/outside_wheel.png}
+		\caption{Exterior view (wheel and module).}
+		\label{fig:cad-outside-wheel}
+	\end{subfigure}
+	\caption{Outer wheel CAD.}
+	\label{fig:cad-wheels}
+\end{figure}
+
+\subsection{Pan Face}
+
+\SI{90}{mm} diameter, no O-ring groove. Includes EP-magnet docking space.
+
+\subsection{Tilt Face}
+
+Approximately $90 \times 71.6$\,mm rectangular part with EP-magnet docking space and an additional motor mount.
+
+\subsection{Simulation Model}
+\label{sec:sim-model}
+
+The module CAD is exported from Blender (LinkForge) to URDF and refactored into xacro, then simulated in Gazebo Fortress with \texttt{ros2\_control} on ROS~2 Humble. The model serves as a digital twin for testing control algorithms before hardware is available.
+
+\subsubsection{Kinematic Model}
+
+The model has five links (base, two wheels, tilt body, pan face) and four actuated joints (Table~\ref{tab:sim-joints}). The exporter placed the CAD orientation of each part in the joint frames, giving rotated and inconsistent TF frames. All link frames were therefore re-aligned with the base following REP-103 ($x$ forward, $y$ left, $z$ up), and each mesh's CAD rotation was moved into its visual and collision origin. A forward-kinematics comparison at random joint configurations confirmed every mesh pose was unchanged (maximum difference \SI{1e-6}{m}). Self-collision between the module's own links is disabled.
+
+\begin{table}[H]
+	\centering
+	\caption{Simulated joints and control interfaces.}
+	\label{tab:sim-joints}
+	\small
+	\begin{tabular}{lllll}
+		\toprule
+		\textbf{Joint} & \textbf{Type} & \textbf{Axis} & \textbf{Command} & \textbf{Controller} \\
+		\midrule
+		\texttt{left\_wheel\_joint}  & continuous & $+y$ & velocity & \texttt{diff\_drive\_controller} \\
+		\texttt{right\_wheel\_joint} & continuous & $+y$ & velocity & \texttt{diff\_drive\_controller} \\
+		\texttt{tilt\_body\_joint}   & revolute, $\pm\SI{180}{\degree}$ & $-y$ & position & \texttt{head\_position\_controller} \\
+		\texttt{pan\_face\_joint}    & continuous & $-x$ & position & \texttt{head\_position\_controller} \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+The pan/tilt differential is not modelled mechanically. The simulation exposes pan and tilt directly as joints, and the mixing to the two inner motors is left to the firmware:
+\begin{equation}
+	\theta_A = N_t\,\theta_{\text{tilt}} + N_p\,\theta_{\text{pan}}, \qquad
+	\theta_B = N_t\,\theta_{\text{tilt}} - N_p\,\theta_{\text{pan}},
+\end{equation}
+where $\theta_A, \theta_B$ are the inner motor angles and $N_t, N_p$ the motor-to-joint reductions of the gear train. As a consequence, the simulation does not reproduce the shared speed and torque limit when pan and tilt move together. For the first milestone, tilt and pan are held at \SI{0}{rad}.
+
+\subsubsection{Inertial Parameters}
+
+The exporter's inertial values were placeholders. Every link had $I_{xx} = I_{yy} = I_{zz} = m/6$, which is the inertia of a solid \SI{1}{m} cube ($I = m(a^2 + a^2)/12$ with $a = \SI{1}{m}$), regardless of shape. For parts about \SI{0.1}{m} across this overestimates inertia by roughly $100\times$, and the centres of mass were the mesh offsets rather than true centroids.
+
+The values were therefore recomputed from the CAD meshes, assuming a uniform solid of 3D-printed nylon PA12, $\rho = \SI{1010}{kg/m^3}$. Each closed triangle mesh is decomposed into tetrahedra formed by every face $(\mathbf{a}_k, \mathbf{b}_k, \mathbf{c}_k)$ and the origin \cite{mirtich1996}:
+\begin{gather}
+	V_k = \tfrac{1}{6}\,\mathbf{a}_k \cdot (\mathbf{b}_k \times \mathbf{c}_k), \qquad
+	m = \rho \sum_k V_k, \qquad
+	\mathbf{c} = \frac{1}{\sum_k V_k} \sum_k V_k\,\frac{\mathbf{a}_k + \mathbf{b}_k + \mathbf{c}_k}{4}, \\
+	C = \rho \sum_k \frac{V_k}{20} \left[ \mathbf{a}_k\mathbf{a}_k^{T} + \mathbf{b}_k\mathbf{b}_k^{T} + \mathbf{c}_k\mathbf{c}_k^{T} + \mathbf{s}_k\mathbf{s}_k^{T} \right],
+	\qquad \mathbf{s}_k = \mathbf{a}_k + \mathbf{b}_k + \mathbf{c}_k, \\
+	I_{cm} = \operatorname{tr}(C)\,\mathbf{E}_3 - C - m\left[ (\mathbf{c}^{T}\mathbf{c})\,\mathbf{E}_3 - \mathbf{c}\mathbf{c}^{T} \right], \qquad
+	I_{\text{link}} = R\,I_{cm}\,R^{T},
+\end{gather}
+where the signed volumes $V_k$ cancel outside the solid, $C$ is the second-moment matrix, $\mathbf{E}_3$ is the $3 \times 3$ identity, the bracketed term is the parallel-axis shift to the centre of mass, and $R$ rotates the result into the link frame. The method is exact for a polyhedron. Implemented in \texttt{compute\_inertia.py}, it reproduced the analytic solution of an $80 \times 50 \times 30$\,mm box with \SI{0.000}{\percent} error and of a 256-facet cylinder ($r = \SI{35}{mm}$, $h = \SI{12}{mm}$) within \SI{0.02}{\percent}, the residual being faceting. Results are listed in Table~\ref{tab:sim-inertia}; the wheels give $I_{yy} \approx 2 I_{xx}$, as expected for a disc spinning about $y$.
+
+\begin{table}[H]
+	\centering
+	\caption{Computed mass properties (solid nylon PA12, inertia about the centre of mass).}
+	\label{tab:sim-inertia}
+	\begin{tabular}{lrrrrr}
+		\toprule
+		\textbf{Link} & \textbf{Volume (cm$^3$)} & \textbf{Mass (g)} &
+		\textbf{$I_{xx}$ (kg\,m$^2$)} & \textbf{$I_{yy}$ (kg\,m$^2$)} & \textbf{$I_{zz}$ (kg\,m$^2$)} \\
+		\midrule
+		Base        & 139.95 & 141.3 & \num{2.51e-4} & \num{2.05e-4} & \num{2.57e-4} \\
+		Left wheel  &  51.15 &  51.7 & \num{3.55e-5} & \num{7.00e-5} & \num{3.55e-5} \\
+		Right wheel &  51.15 &  51.7 & \num{3.57e-5} & \num{7.00e-5} & \num{3.53e-5} \\
+		Tilt body   &  28.39 &  28.7 & \num{3.46e-5} & \num{2.82e-5} & \num{3.33e-5} \\
+		Pan face    &  37.11 &  37.5 & \num{4.36e-5} & \num{2.21e-5} & \num{2.22e-5} \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+The main remaining uncertainty is in the inputs, not the method: material density, partial infill if the parts are printed by FDM, and components absent from the mesh (motors, battery, PCBs), which make the base too light. Measured part masses will replace the density estimate once parts are printed; the script accepts them directly and rescales the inertia.
+
+\subsubsection{Multi-Module Simulation}
+
+$N$ identical modules are spawned (default three), each in its own namespace (\texttt{module\_1}, \ldots) with its own controller manager, controllers and TF frame prefix, so modules can be commanded independently. The wheels use a differential-drive controller (wheel separation \SI{96.65}{mm}, radius \SI{50}{mm}, both measured from the meshes) driven by velocity commands $(v, \omega)$.
+
+The first milestone localises modules with AprilTags. To test algorithms before the vision pipeline exists, each module's exact pose is taken from the physics engine and published as \texttt{/module\_i/ground\_truth/odom}. A separate package, \texttt{msrr\_control}, reads these poses and commands all modules from one node. It is limited to the real top speed of \SI{0.049}{m/s} (\SI{50}{rpm} motor output through the \num{5.33}:1 wheel gear). The AprilTag estimate will later replace the ground-truth topic without changing the algorithm code. A go-to-goal test with three modules reached all goals within \SI{1}{cm}.
+
+\subsubsection{Status and Limitations}
+
+\begin{itemize}
+	\item Joint effort and velocity limits are placeholders, pending actuator characterisation.
+	\item The pan/tilt motor coupling and gear backlash are not simulated.
+	\item Docking is not modelled; Phase~B will use Gazebo's detachable joints to emulate the EP-Face connection.
+	\item Each module is supported only by its wheels and settles with a \SIrange{4}{6}{\degree} lean; contact with the ground will be checked against the printed module.
+\end{itemize}
+
+
+\clearpage
+% ================================================================
+\section{Electronics}
+\label{sec:electronics}
+% ================================================================
+
+\subsection{Overview and Changes from Progress Report 1}
+\label{sec:elec-overview}
+
+\subsubsection{Phased Electronics Plan}
+
+Electronics are built incrementally across project phases:
+
+\begin{itemize}
+  \item \textbf{Phase A-1:} COTS parts on a carrier board --- 3S battery, STM32F411CEU6 or STM32F401CCU6 (Black Pill), 2$\times$ TB6612FNG H-bridge, ESP32-C6 or ESP32-C3 for Wi-Fi.
+  \item \textbf{Phase A:} Custom PCBs --- buck, LDO, 4$\times$ H-bridge with current sensing, STM32G474, IMU, UWB, Wi-Fi.
+  \item \textbf{Phase B:} In-wheel PCB with EP-Face circuitry and IR contact-alignment, connected via slip ring.
+  \item \textbf{Phase C:} RGB-D/ToF camera (Sipeed MaixSense A075V) + wheel encoder added; compute still external.
+  \item \textbf{Phase D:} Raspberry Pi CM5 on custom carrier PCB moves compute onboard.
+\end{itemize}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{../image/Phase_A_1_Diagram.png}
+  \caption{Phase A-1 electronics block diagram.}
+  \label{fig:phase-a1}
+\end{figure}
+
+\begin{figure}[!htbp]
+	\centering
+	\begin{subfigure}[b]{\textwidth}
+		\centering
+		\includegraphics[width=0.78\textwidth]{../image/Phase_A_Diagram.png}
+		\caption{Phase A.}
+		\label{fig:phase-a}
+	\end{subfigure}
+	\par\vspace{8pt}
+	\begin{subfigure}[b]{\textwidth}
+		\centering
+		\includegraphics[width=0.78\textwidth]{../image/Phase_B_Diagram.png}
+		\caption{Phase B.}
+		\label{fig:phase-b}
+	\end{subfigure}
+	\caption{Electronics block diagrams, Phases A--B.}
+	\label{fig:phase-diagrams-ab}
+\end{figure}
+
+\begin{figure}[!htbp]
+	\centering
+	\begin{subfigure}[b]{\textwidth}
+		\centering
+		\includegraphics[width=0.78\textwidth]{../image/Phase_C_Diagram.png}
+		\caption{Phase C.}
+		\label{fig:phase-c}
+	\end{subfigure}
+	\par\vspace{8pt}
+	\begin{subfigure}[b]{\textwidth}
+		\centering
+		\includegraphics[width=0.78\textwidth]{../image/Phase_D_Diagram.png}
+		\caption{Phase D.}
+		\label{fig:phase-d}
+	\end{subfigure}
+	\caption{Electronics block diagrams, Phases C--D.}
+	\label{fig:phase-diagrams-cd}
+\end{figure}
+
+\subsubsection{Component Selection}
+
+\begin{table}[H]
+\centering\small
+\caption{Key electronics components.}
+\label{tab:components}
+\begin{tabular}{@{}L{0.2\textwidth} L{0.08\textwidth} L{0.38\textwidth} L{0.24\textwidth}@{}}
+\toprule
+\textbf{Component} & \textbf{Phase} & \textbf{Key Specs} & \textbf{Interface / Supply} \\
+\midrule
+4$\times$ N20 gearmotor & A-1+ & 6\,V, 50\,rpm; 7\,PPR encoder & A/B quadrature; H-bridge \\
+STM32G474 & A+ & Cortex-M4F @ 170\,MHz; 12-bit ADC; FDCAN & SPI/I2C/UART/CAN; 3.3\,V \\
+ICM-42605 & A+ & $\pm$2000\,dps / $\pm$16\,g; 32\,kHz ODR & SPI or I2C; 1.8\,V \\
+DWM3000 (UWB) & A+ & IEEE 802.15.4z; $\sim$10\,cm ranging & SPI; 3.3\,V \\
+STM32F411CEU6 / F401CCU6 & A-1 & Cortex-M4F @ 96 / 84\,MHz; 512/128 or 256/64\,KB & UART/USB; 3.3\,V \\
+TB6612FNG & A-1 & Dual H-bridge; 1.2\,A/ch cont., 13.5\,V max & PWM + IN1/IN2; pack \\
+ESP32-C6 / C3 & A-1 & Wi-Fi 6 / Wi-Fi 4 + BLE 5; RISC-V @ 160\,MHz & UART; 3.3\,V \\
+ESP32-C6 & A & Wi-Fi 6 + BLE 5; RISC-V @ 160\,MHz & UART/SPI; 3.3\,V \\
+EP-Face + IR PCB & B & Custom; EP magnet + IR alignment & Slip ring; 3.3\,V \\
+RPi CM5 & D & Cortex-A76 @ 2.4\,GHz; up to 16\,GB RAM & Custom carrier; 5\,V \\
+Sipeed MaixSense A075V & C+ & ToF 320$\times$240 @ 30\,fps; RGB 800$\times$600 & USB 2.0; 5\,V \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Iterations Covered in This Report}
+
+\begin{table}[H]
+\centering\small
+\caption{Electronics iterations and where they are described.}
+\label{tab:elec-iterations}
+\begin{tabular}{@{}L{0.12\textwidth} L{0.52\textwidth} L{0.18\textwidth}@{}}
+\toprule
+\textbf{Iteration} & \textbf{Hardware} & \textbf{Section} \\
+\midrule
+A-1 & Carrier board with Black Pill STM32F411 or F401, ESP32-C6 or C3, TB6612FNG driver modules and UWB breakout & \ref{sec:phase-a1-hw} \\
+A & Custom main board (STM32G474) and communication board (ESP32-C6, DWM3000) & \ref{sec:power-new}, \ref{sec:phase-a-board} \\
+B--D & Planned: EP-Face, camera, onboard compute & \ref{sec:elec-later} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Changes from Progress Report 1}
+\label{sec:elec-changes}
+
+The phased plan (A-1 to D) is unchanged.
+
+Phase A-1 uses a Black Pill STM32F4 development board (F411 or F401), two
+TB6612FNG dual H-bridge drivers and an ESP32 module (C6 or C3), in place of the
+COTS 4-channel driver with a built-in MCU from PR1. This gives direct control of
+the PWM, direction and encoder signals, so the wiring and firmware carry over to
+the Phase A main board. The board variants are explained at the end of
+Section~\ref{sec:phase-a1-hw}.
+
+The battery changes from the 2S \SI{3000}{mAh} 505080 pack to a 3S pack of
+Vapcell M11 18350 cells (\SI{1100}{mAh}, \SI{10}{A} continuous, \SI{15}{A}
+burst). It can supply more current for the EP-Face in Phase B, at the cost of
+run time (Section~\ref{sec:power-new}).
+
+% ----------------------------------------------------------------
+\subsection{Phase A-1: Bench Hardware (First Iteration)}
+\label{sec:phase-a1-hw}
+
+Phase A-1 is the bench version of the locomotion electronics. It tests the
+wiring, power path and firmware set-up that will move onto the Phase A PCBs.
+
+\subsubsection{A-1 Power Budget}
+
+Table~\ref{tab:a1-power} gives the Phase A-1 load on the 3S pack, using the
+PR1 load figures. The TB6612FNG drivers run directly from the pack (no 6\,V
+motor regulator), so motor power only passes through the drivers (95\,\%); the
+firmware caps the PWM duty at 50\,\% so the average motor voltage stays close
+to the N20's 6\,V rating (Section~\ref{sec:pwm-limit}). Logic power passes
+through a 5\,V buck (90\,\%) and the board's 3.3\,V LDO (66\,\%).
+
+\begin{table}[H]
+\centering\small
+\caption{Phase A-1 power budget (3S pack, \SI{9.8}{Wh} usable).}
+\label{tab:a1-power}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Load} & \textbf{Typical} & \textbf{All motors driving} & \textbf{Peak (all stalled)} \\
+\midrule
+4$\times$ N20 via TB6612 ($\leq$50\,\% duty) & 2.3\,W\textsuperscript{a} & 6.3\,W & 25.3\,W \\
+STM32F4 + ESP32 (3.3\,V) & 0.7\,W & 0.7\,W & 2.2\,W\textsuperscript{b} \\
+\midrule
+\textbf{Total from pack} & \textbf{3.0\,W} & \textbf{7.0\,W} & \textbf{27.5\,W} \\
+Pack current (11.1\,V) & 0.27\,A & 0.63\,A & 2.5\,A (3.1\,A at 9\,V) \\
+Run time & \textbf{3.3\,h} & \textbf{1.4\,h} & -- \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+{\footnotesize \textsuperscript{a}PR1 duty cycle: wheels 60\,\%, pan/tilt 15\,\%, 0.25\,A each loaded.
+\textsuperscript{b}Wi-Fi transmit burst, 335\,mA (PR1 ESP32-C3 figure).}
+\end{table}
+
+The 3.1\,A worst-case pack current is well inside the cell's \SI{10}{A}
+continuous rating. With the duty capped at 50\,\%, a stalled N20 averages about
+1\,A, inside the TB6612FNG's 1.2\,A continuous rating per channel. During each
+PWM on-time, however, the motor sees the full pack voltage and the current
+rises towards about 2.1\,A (Table~\ref{tab:battery-change}), so long stalls
+should be avoided.
+% TODO (recommended): add measured motor and logic currents next to these.
+
+\subsubsection{Embedded System Setup}
+
+The STM32F411 was configured in STM32CubeMX (Figure~\ref{fig:a1-cubemx},
+Table~\ref{tab:a1-periph}). The 25\,MHz crystal is multiplied by the PLL to a
+96\,MHz system clock, which also gives the exact 48\,MHz needed for USB. One
+timer generates the PWM for all four motors at 20\,kHz, which is above
+hearing range. Each encoder has its own timer in quadrature (4$\times$) mode
+with input filtering and pull-ups. A separate timer interrupt at 1\,kHz sets
+the control-loop rate. The ESP32-C6 link uses DMA, with a circular receive
+buffer so incoming commands are not lost while the CPU is busy.
+
+\begin{figure}[!htbp]
+  \centering
+  \figOrBox{0.55\textwidth}{../image/Phase_A1_CubeMX.png}
+  \caption{STM32CubeMX pin and peripheral configuration.}
+  \label{fig:a1-cubemx}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{STM32F411 peripheral assignment (original A-1 pin map; the pin map running on the current modules is Table~\ref{tab:emb-pinmap}).}
+\label{tab:a1-periph}
+\footnotesize
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Function} & \textbf{Peripheral and pins} & \textbf{Setting} \\
+\midrule
+System clock & HSE 25\,MHz $\rightarrow$ PLL & 96\,MHz \\
+Motor PWM, M1--M4 & TIM3 CH3/2/1/4 (PB0, PA7, PA6, PB1) & 20\,kHz \\
+Motor direction & GPIO (PA4--5, PB8--9, PB12 and PA10, PB4--5) & -- \\
+Driver standby & GPIO PC15 (both TB6612) & -- \\
+Encoder M1 (iL) & TIM4 (PB6, PB7), 16-bit & $\times$4 quadrature \\
+Encoder M2 (iR) & TIM2 (PA15, PB3), 32-bit & $\times$4 quadrature \\
+Encoder M3 (L) & TIM1 (PA8, PA9), 16-bit & $\times$4 quadrature \\
+Encoder M4 (R) & TIM5 (PA0, PA1), 32-bit & $\times$4 quadrature \\
+Control loop tick & TIM10 interrupt & 1\,kHz \\
+ESP32-C6 link & USART2 (PA2, PA3) + DMA & 115\,200 baud \\
+UWB link & SPI2 (PB13--15), CS PB10, IRQ PB2, RST PC14 & BU01 module \\
+PC console & USB OTG FS, CDC class & -- \\
+Debug & SWD (PA13, PA14) & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Note on microcontroller variants.}
+Because of part shortages during procurement, the Phase A-1 modules were built with more than one variant of the same boards, so this report refers to both. The motor controller is either an STM32F411CEU6 or an STM32F401CCU6 Black Pill board. The Wi-Fi/communication board is either an ESP32-C6 or an ESP32-C3 module.
+
+The two STM32 variants share the same Black Pill pinout and footprint and use the same peripherals (TIM1--5, TIM10, USART2 with DMA, USB OTG FS). They therefore plug into the same carrier board without hardware changes. The differences are the maximum clock speed (\SI{100}{MHz} for the F411, run here at \SI{96}{MHz}, versus \SI{84}{MHz} for the F401) and the memory (512\,KB / 128\,KB for the F411 versus 256\,KB / 64\,KB for the F401). Only the clock tree and the timer prescaler/auto-reload values change between the two CubeMX projects. These values are chosen so that both variants give the same \SI{20}{kHz} motor PWM and the same \SI{1}{kHz} control-loop tick (Tables~\ref{tab:a1-periph} and~\ref{tab:f401-clock}). The firmware uses well under the smaller F401 memory, so the choice of variant does not affect motor control, encoder reading or the communication link.
+
+The two ESP32 variants are both single-core RISC-V parts at \SI{160}{MHz} running the same ESP-IDF micro-ROS firmware. The ESP32-C6 adds Wi-Fi~6 and the ESP32-C3 supports Wi-Fi~4 (802.11n). Both connect to the same \SI{2.4}{GHz} network and talk to the STM32 over the same 115\,200 baud UART protocol (Section~\ref{sec:link-protocol}). Only the UART pin numbers in \texttt{robot\_config.h} change between them. At the data rates used here (two \SI{50}{Hz} frames and \SI{20}{Hz} ROS topics), the difference in Wi-Fi standard has no measurable effect.
+
+Table~\ref{tab:a1-periph} gives the original F411 pin assignment. The pin map running on the current modules is the one in Table~\ref{tab:emb-pinmap}, which is the same on both STM32 variants. Where a section names one specific variant, its results apply equally to the other.
+
+\subsubsection{Module Board}
+
+The A-1 module board (\texttt{mrr\_a\_module}) is a carrier PCB with 2.54\,mm
+female sockets and no SMT parts (Figure~\ref{fig:a1-mod-sch}). It replaces the
+bench wiring. It carries a Black Pill STM32F411 or STM32F401 board, two TB6612FNG driver
+modules, an MP1584EN buck module for the 5\,V rail, an ESP32-C6 or ESP32-C3 board for
+Wi-Fi, and the UWB breakout (next subsection) on a 1$\times$9 socket (J6). The
+battery input is J1. The motors connect through four 6-pin connectors (J2 to J5)
+with motor, encoder and encoder supply pins. The drivers run from the pack
+directly (3S maximum 12.6\,V, inside the TB6612FNG 13.5\,V limit), and a 10\,k$\Omega$
+pull-down holds STBY low at boot. Test pads are on BAT+, 5\,V, 3.3\,V and GND.
+The schematic symbol for the Wi-Fi board is drawn as an ESP32-C3 SuperMini, which has the same socket footprint as the XIAO ESP32-C3; the firmware selects the UART pins for either board.
+
+Adding the UWB socket used PB13 to PB15 (SPI2) and PB10, PB2 and PC14
+(CS, IRQ, RST). To free them, three TB6612FNG direction pins moved: AIN2 of
+driver 1 to PA10, and BIN1 and BIN2 of driver 1 to PB8 and PB9. The firmware uses
+the new pins (Table~\ref{tab:a1-periph}).
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../image/PhaseA1_Sch_Module.png}
+  \caption{A-1 module board (carrier) schematic.}
+  \label{fig:a1-mod-sch}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \begin{subfigure}[b]{0.38\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{../image/PhaseA1_Board_Module_Top.png}
+    \caption{Top.}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.38\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{../image/PhaseA1_Board_Module_Bottom.png}
+    \caption{Bottom.}
+  \end{subfigure}
+  \caption{A-1 module board PCB render.}
+  \label{fig:a1-mod-pcb}
+\end{figure}
+
+Figure~\ref{fig:a1-electronics-section} shows the stack inside the module. The
+boards stand upright, parallel to the tilt face, and are held apart by
+standoffs between the shell walls. From the top of the stack down the order is:
+the UWB breakout, then the carrier board with its plug-in modules (the Black Pill,
+the two TB6612FNG drivers, the buck module and the ESP32 board on 2.54\,mm
+sockets), then the three 18350 cells in a vertical column against the back
+wall. The motor and encoder connectors sit at the bottom edge of the carrier,
+next to the drive motors. The cells sit at the back, away from the pan and tilt joint,
+so the wiring to the face stays short and the heaviest part is close to the wheel axis.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{../image/Electronics_in_the_assembly.png}
+  \caption{Sectional view (A-A) of the electronics inside the MRR module: carrier board with plug-in modules, and the 18350 cell column at the back.}
+  \label{fig:a1-electronics-section}
+\end{figure}
+
+\subsubsection{UWB Module}
+
+The A-1 UWB node is a small breakout that plugs onto the carrier (Figure~\ref{fig:a1-uwb-sch}).
+It holds an Ai-Thinker BU01 UWB module (DW1000) and an AMS1117-3.3 LDO fed from
+the carrier 5\,V rail, with a through-hole output capacitor. A 1$\times$9 header (J1)
+carries 5\,V, GND, SCK, MISO, MOSI, CS, IRQ and RST to the STM32 board
+(SPI2: CS PB10, IRQ PB2, RST PC14). Optional series resistors, pull-ups and a TVS
+diode are left unfitted, and three solder jumpers bridge the SPI series
+positions.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{../image/PhaseA1_Sch_UWB.png}
+  \caption{Phase A-1 UWB module schematic.}
+  \label{fig:a1-uwb-sch}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \begin{subfigure}[b]{0.3\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{../image/PhaseA1_Board_UWB_Top.png}
+    \caption{Top.}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.3\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{../image/PhaseA1_Board_UWB_Bottom.png}
+    \caption{Bottom.}
+  \end{subfigure}
+  \caption{Phase A-1 UWB module PCB render.}
+  \label{fig:a1-uwb-pcb}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{../image/Power_Diagram.png}
+  \caption{Power distribution block diagram.}
+  \label{fig:power-diagram}
+\end{figure}
+
+\FloatBarrier
+
+% ----------------------------------------------------------------
+\subsection{Phase A: Power Architecture (Second Iteration)}
+\label{sec:power-new}
+
+Phase A is the second iteration: the A-1 bench wiring is replaced by custom
+boards. This subsection sets the power design for them; the next one
+(Section~\ref{sec:phase-a-board}) describes the boards themselves.
+
+The PR1 load budget is unchanged; only the pack changes. The Phase A power
+board keeps the PR1 architecture: as on the A-1 carrier board, the H-bridges
+run directly from the pack with no 6\,V motor regulator. Power from the 3S
+pack splits three ways:
+\begin{itemize}
+  \item \textbf{Motors:} 4$\times$ N20 via H-bridges, PWM capped at
+        $\sim$48\,\% ($6/12.6$\,V at full charge) for the 6\,V rating.
+  \item \textbf{EP-Face:} Dedicated buck regulator isolates pulse transients
+        from the logic rail.
+  \item \textbf{Logic/compute:} Buck to 5\,V (CM5, camera); LDO to 3.3\,V
+        (MCU, sensors, radios).
+\end{itemize}
+
+\begin{table}[H]
+\centering\small
+\caption{Battery comparison, PR1 vs.\ PR2 (80\,\% of energy usable).}
+\label{tab:battery-change}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & \textbf{PR1: 2S 505080} & \textbf{PR2: 3S Vapcell M11} \\
+\midrule
+Voltage (nominal / full / cutoff) & 7.4 / 8.4 / 6.6\,V & 11.1 / 12.6 / 9.0\,V \\
+Capacity / energy (usable) & 3000\,mAh / 22.2\,Wh (17.8) & 1100\,mAh / 12.2\,Wh (9.8) \\
+Run time, Phase A--B ($\sim$3.1\,W) & 5.8\,h & \textbf{3.2\,h} \\
+Run time, Phase D ($\sim$11.5\,W) & 1.5\,h & \textbf{0.85\,h} \\
+Peak current ($\sim$47\,W) & 7.1\,A (2.4\,C) & 5.2\,A (4.7\,C, cell rated 10\,A) \\
+Motor PWM cap for 6\,V & $\sim$70\,\% & $\sim$48\,\% \\
+H-bridge on-time stall current & 1.4\,A/ch & 2.1\,A/ch \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Maximum load per rail.}
+\label{tab:rail-max}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Rail} & \textbf{Max Current} & \textbf{Max Power} \\
+\midrule
+Motor drive (PWM to 6\,V) & 4.0\,A (6\,V eq.); 2.1\,A/ch at 12.6\,V & 24\,W \\
+5\,V logic/compute & 4.0\,A & 20\,W \\
+3.3\,V (from 5\,V LDO) & 0.45\,A & 1.5\,W \\
+EP-Face + IR & TBD & TBD \\
+\midrule
+\textbf{Pack total (peak)} & $\sim$4.2\,A @ 11.1\,V; $\sim$5.2\,A @ 9.0\,V & $\sim$47\,W \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Run time roughly halves, which is acceptable for lab testing in Phases A--C.
+The higher pack voltage sets new ratings for the power board: H-bridges for at
+least 2.1\,A per channel and a supply above 12.6\,V with margin, and buck
+regulators with a 9--12.6\,V input range.
+
+\subsubsection{From A-1 to Phase A}
+\label{sec:elec-next}
+
+The tested Phase A-1 wiring and CubeMX configuration are carried over to
+design the Phase A main board and power board PCBs, with:
+\begin{itemize}
+  \item H-bridges and buck regulators rated for the 3S pack
+        (Section~\ref{sec:power-new}).
+  \item The Phase A-1 pin map (Table~\ref{tab:a1-periph}) as the starting
+        point for the main-board pin-out.
+\end{itemize}
+
+% ----------------------------------------------------------------
+\subsection{Phase A: Main and Communication Boards (Second Iteration)}
+\label{sec:phase-a-board}
+
+\subsubsection{Board Overview}
+
+The Phase A electronics are two stacked boards that replace the A-1 bench
+wiring (Section~\ref{sec:phase-a1-hw}). The \emph{main board} (MRR\_A) carries
+the STM32G474 controller, four DRV8876 H-bridges with current sensing, the IMU,
+the battery charger and the power tree. The \emph{communication board}
+(MRR\_A\_RF) carries the ESP32-C6 Wi-Fi module and the DWM3000 UWB module. The
+RF board sits on top of the stack so the antennas are clear of the metal, and
+all signals cross a 2$\times$8 header (J21). Power comes from the 3S pack
+(Section~\ref{sec:power-new}).
+
+\begin{table}[H]
+\centering\small
+\caption{Phase A board summary.}
+\label{tab:a-board-summary}
+\begin{tabular}{@{}L{0.22\textwidth} L{0.34\textwidth} L{0.34\textwidth}@{}}
+\toprule
+ & \textbf{Main board (MRR\_A)} & \textbf{Comm.\ board (MRR\_A\_RF)} \\
+\midrule
+Controller & STM32G474RET6 (Cortex-M4F, 170\,MHz) & ESP32-C6-MINI-1U \\
+Motor drive & 4$\times$ DRV8876PWPR, PH/EN mode, IPROPI current output & -- \\
+Sensors / radio & ICM-42605 IMU (SPI) & DWM3000 UWB (SPI) \\
+Power & 3S input, e-fuse TPS259830L, buck TPS62933F (5\,V), LDO TPS7A9101 (3.3\,V), BQ25798 charger & 3.3\,V from the main board \\
+Communication & USB-C, FDCAN (500\,kbit/s), UART to ESP32-C6 & USB-C, UART header \\
+Size / layers & 68$	imes$50\,mm, 4 layers & 68$	imes$50\,mm, 4 layers \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Main Board Schematic}
+
+The schematic is hierarchical. Figure~\ref{fig:a-sch-main-root} shows the sheet
+map: MCU, sensor, power, charger, motor driver, I/O and the RF-board interface.
+The pack feeds a fuse and an e-fuse; a buck converter makes the 5\,V rail and
+an LDO the 3.3\,V rail. The motor driver sheet holds four identical
+DRV8876 channels. Each has PWM on EN, direction on PH, and a current-sense
+output (IPROPI) read by the ADC.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{../image/PhaseA_Sch_Main_Root.png}
+  \caption{Main board schematic: sheet map.}
+  \label{fig:a-sch-main-root}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../image/PhaseA_Sch_Main_MCU.png}
+  \caption{Main board schematic: STM32G474 MCU sheet.}
+  \label{fig:a-sch-main-mcu}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../image/PhaseA_Sch_Main_Power.png}
+  \caption{Main board schematic: power sheet.}
+  \label{fig:a-sch-main-power}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.8\textwidth]{../image/PhaseA_Sch_Main_Charger.png}
+  \caption{Main board schematic: BQ25798 charger sheet.}
+  \label{fig:a-sch-main-charger}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../image/PhaseA_Sch_Main_Motor.png}
+  \caption{Main board schematic: one DRV8876 motor channel (channels 1--4 are identical).}
+  \label{fig:a-sch-main-motor}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.5\textwidth]{../image/PhaseA_Sch_Main_Sensor.png}
+  \caption{Main board schematic: ICM-42605 IMU sheet.}
+  \label{fig:a-sch-main-sensor}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../image/PhaseA_Sch_Main_IO.png}
+  \caption{Main board schematic: I/O sheet (USB-C, battery sense, status LED, SWD, CAN, face connectors).}
+  \label{fig:a-sch-main-io}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.7\textwidth]{../image/PhaseA_Sch_Main_Interface.png}
+  \caption{Main board schematic: board-to-board link to the RF board.}
+  \label{fig:a-sch-main-iface}
+\end{figure}
+
+\subsubsection{Communication Board Schematic}
+
+The RF board has three sheets (Figure~\ref{fig:a-sch-comm-root}). The ESP32-C6
+module connects to the STM32 over UART. The DWM3000 connects over SPI with
+chip select, interrupt, reset and wake-up lines. Both run from the 3.3\,V rail
+on the header.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{../image/PhaseA_Sch_Comm_Root.png}
+  \caption{Communication board schematic: sheet map.}
+  \label{fig:a-sch-comm-root}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../image/PhaseA_Sch_Comm_ESP.png}
+  \caption{Communication board schematic: ESP32-C6 sheet.}
+  \label{fig:a-sch-comm-esp}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../image/PhaseA_Sch_Comm_UWB.png}
+  \caption{Communication board schematic: DWM3000 UWB sheet.}
+  \label{fig:a-sch-comm-uwb}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.7\textwidth]{../image/PhaseA_Sch_Comm_Interface.png}
+  \caption{Communication board schematic: header to the main board.}
+  \label{fig:a-sch-comm-iface}
+\end{figure}
+
+\subsubsection{Pin Mapping}
+
+Table~\ref{tab:a-pinmap} lists the STM32G474 pin assignment from the
+final schematic. Compared with the A-1 pin map (Table~\ref{tab:a1-periph}), the motors
+are now driven in PH/EN mode (PWM on the EN pin) and the four encoders use
+timers TIM2 to TIM5.
+
+\begin{table}[H]
+\centering\small
+\caption{STM32G474 pin mapping.}
+\label{tab:a-pinmap}
+\begin{tabular}{@{}L{0.25\textwidth} L{0.37\textwidth} L{0.28\textwidth}@{}}
+\toprule
+\textbf{Function} & \textbf{Pins} & \textbf{Peripheral} \\
+\midrule
+Motor PWM (EN), M1--M4 & PC6, PC7, PC8, PC9 & TIM8 CH1--CH4 \\
+Motor direction (PH), M1--M4 & PA8, PA9, PA10, PB9 & GPIO output \\
+Motor current (IPROPI), M1--M4 & PC0, PC1, PC2, PC3 & ADC1\,IN6/7, ADC2\,IN8/9 \\
+Encoder M1 (A, B) & PA15, PB3 & TIM2 CH1/2 \\
+Encoder M2 (A, B) & PB4, PB5 & TIM3 CH1/2 \\
+Encoder M3 (A, B) & PB6, PB7 & TIM4 CH1/2 \\
+Encoder M4 (A, B) & PA0, PA1 & TIM5 CH1/2 \\
+IMU SCK, MISO, MOSI & PC10, PC11, PC12 & SPI3 \\
+IMU CS, INT1 & PD2, PB14 & GPIO, EXTI \\
+UWB SCK, MISO, MOSI & PA5, PA6, PA7 & SPI1 \\
+UWB CS, RSTn, WAKEUP, IRQ & PA4, PB2, PB10, PB0 & GPIO, EXTI \\
+ESP32-C6 TX, RX & PC4, PC5 & USART1 \\
+CAN RX, TX & PB12, PB13 & FDCAN2 \\
+RGB LED data & PB15 & TIM15 CH2 \\
+Battery voltage, bus detect, board current & PB1, PA2, PB11 & ADC1\,IN12, ADC1\,IN3, ADC2\,IN14 \\
+Charger interrupt, enable & PA3, PC13 & GPIO \\
+Driver nSLEEP, nFAULT & PC14, PC15 & GPIO \\
+Boot select & PB8 & BOOT0 \\
+USB D$-$, D$+$ & PA11, PA12 & USB FS \\
+Debug & PA13, PA14 & SWD \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\subsubsection{MCU Configuration}
+
+The STM32G474 was configured in STM32CubeMX (Figure~\ref{fig:a-cubemx},
+Table~\ref{tab:a-periph}). The 8\,MHz crystal is divided by 2 and multiplied by
+85 in the PLL to give the 170\,MHz system clock. TIM8 generates the four motor
+PWM signals at 20\,kHz, the same as in A-1, and its trigger output starts the
+ADC conversions, so the current samples line up with the PWM. The ADCs run
+with DMA in continuous mode. Each encoder has its own timer in quadrature mode
+with input filtering. TIM6 sets the 1\,kHz control-loop tick.
+
+\begin{figure}[!htbp]
+  \centering
+  \figOrBox{0.7\textwidth}{../image/PhaseA_CubeMX.png}
+  \caption{STM32G474 pin and peripheral configuration.}
+  \label{fig:a-cubemx}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{STM32G474 peripheral settings.}
+\label{tab:a-periph}
+\begin{tabular}{@{}L{0.24\textwidth} L{0.40\textwidth} L{0.26\textwidth}@{}}
+\toprule
+\textbf{Function} & \textbf{Peripheral} & \textbf{Setting} \\
+\midrule
+System clock & HSE 8\,MHz, PLL $/2\times85$ & 170\,MHz \\
+Motor PWM & TIM8 CH1--CH4 & 20\,kHz \\
+ADC (current, voltage) & ADC1 (4 ch), ADC2 (3 ch), TIM8 trigger, DMA & continuous \\
+Encoders & TIM2, TIM3, TIM4, TIM5 & quadrature, filter 10 \\
+Control loop tick & TIM6 & 1\,kHz \\
+IMU, UWB & SPI3, SPI1 & 10.6\,Mbit/s each \\
+ESP32-C6 link & USART1 & 115\,200 baud \\
+CAN & FDCAN2 & 500\,kbit/s \\
+PC / programming & USB FS, SWD & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{PCB Layout}
+
+Figure~\ref{fig:a-pcb-main} and Figure~\ref{fig:a-pcb-comm} show the PCB
+renders from KiCad. Both boards share the same outline and mounting holes
+so they stack.
+
+\begin{figure}[!htbp]
+  \centering
+  \begin{subfigure}[b]{0.38\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{../image/PhaseA_Board_Main_Top.png}
+    \caption{Top.}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.38\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{../image/PhaseA_Board_Main_Bottom.png}
+    \caption{Bottom.}
+  \end{subfigure}
+  \caption{Main board (MRR\_A) PCB render.}
+  \label{fig:a-pcb-main}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \begin{subfigure}[b]{0.38\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{../image/PhaseA_Board_Comm_Top.png}
+    \caption{Top.}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.38\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{../image/PhaseA_Board_Comm_Bottom.png}
+    \caption{Bottom.}
+  \end{subfigure}
+  \caption{Communication board (MRR\_A\_RF) PCB render.}
+  \label{fig:a-pcb-comm}
+\end{figure}
+
+\subsubsection{Assembly in the Module}
+
+The components sit in the same configuration as in Phase A-1
+(Figure~\ref{fig:a1-electronics-section}): the boards stand upright, parallel
+to the tilt face, with the battery cells in a column at the back of the module.
+% TODO: add photos of the fabricated boards and the assembled electronics.
+
+% ----------------------------------------------------------------
+\subsection{Later Phases (B--D)}
+\label{sec:elec-later}
+
+Phases B to D are planned and their hardware is not built yet. The phased plan is in Section~\ref{sec:elec-overview}.
+
+\clearpage
+% ================================================================
+\section{Shaft Tolerance Analysis ($\varnothing$\SI{55}{mm} Bearing)}
+\label{sec:shaft-tolerance}
+% ================================================================
+
+The plain bearing (OD = \SI{55}{mm}) acts as the shaft. All PETG-printed components have bores around it.
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=0.6\textwidth]{../image/shaft_component.png}
+	\caption{Shaft and bearing component arrangement.}
+	\label{fig:shaft-component}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Joint classification and ISO fits for $\varnothing$\SI{55}{mm} bearing.}
+\label{tab:shaft-joints}
+\begin{tabular}{@{}cllll@{}}
+\toprule
+\textbf{Joint} & \textbf{Component} & \textbf{Motion} & \textbf{Fit} & \textbf{ISO Class} \\
+\midrule
+J1 & Wheel + 1\textsuperscript{st} Spur Gear & Dynamic & Clearance & F7/h6 \\
+J2 & 2\textsuperscript{nd} Spur Gear (Pan/Tilt) & Dynamic & Clearance & F7/h6 \\
+J3 & Upper Tilt Joint & Dynamic & Clearance & F7/h6 \\
+J4 & Lower Tilt Joint & \textbf{Static} & \textbf{Interference} & P7/h6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{ISO\,286 limits} (bearing h6: $55.000$--$54.981$\,mm): Dynamic F7 bore $55.030$--$55.060$\,mm (clearance $+0.030$ to $+0.079$\,mm); Static P7 bore $54.938$--$54.968$\,mm (interference $+0.013$ to $+0.062$\,mm).
+
+\textbf{FDM print compensation:} Printed holes come out undersized, so the ISO limits cannot be used directly as CAD dimensions. The analysis above was used as the starting point for a printed-fit test. PETG was chosen over nylon because it prints easily and the mechanical design is not a focus of this project.
+
+\textbf{Test result:} A CAD bore of $\varnothing 55.00 + 0.15 = \varnothing$\SI{55.15}{mm} was tested on the printed PETG parts and works. This single offset is adopted for \textbf{all} components on the shaft (wheel, spur gears, upper and lower tilt joints), replacing the separate dynamic and static bore sizes originally proposed (Table~\ref{tab:shaft-final}).
+
+\begin{table}[H]
+\centering
+\caption{Final CAD bore size (tested).}
+\label{tab:shaft-final}
+\begin{tabular}{@{}llc@{}}
+\toprule
+\textbf{Part} & \textbf{Joint} & \textbf{CAD Bore (mm)} \\
+\midrule
+Wheel / Spur Gears / Upper Tilt & J1--J3 & $\varnothing 55.15$ \\
+Lower Tilt Joint & J4 & $\varnothing 55.15$ \\
+\bottomrule
+\multicolumn{3}{@{}l}{\footnotesize Bearing OD = $\varnothing 55.00$\,mm; offset $+0.15$\,mm on all bores.}
+\end{tabular}
+\end{table}
+
+\clearpage
+% ================================================================
+\section{Software Testing Plan (Phase A)}
+\label{sec:software-testing}
+% ================================================================
+
+\subsection{Objectives}
+
+Verify the integrated software pipeline: AprilTag detection and robot ID via external camera $\rightarrow$ real-time pose estimation $\rightarrow$ PID motor control $\rightarrow$ path planning and execution for MSRR configurations.
+
+\subsection{Setup}
+
+MSRR robot in a controlled indoor environment with an external camera, AprilTags for ID and pose reference, and a computing system running perception, localisation, planning, and control.
+
+\subsection{Goal Configurations}
+
+Snake, Car, DoubleDriver, L-shape.
+
+\subsection{Evaluation Metrics}
+
+\begin{itemize}
+\item \textbf{Detection rate} --- \% frames with correct AprilTag ID.
+\item \textbf{Position / orientation error} --- estimated vs.\ reference pose.
+\item \textbf{Tracking error} --- desired vs.\ actual position and heading during path following.
+\item \textbf{Control response} --- PID overshoot and steady-state error.
+\item \textbf{Processing rate} --- perception + control update frequency.
+\end{itemize}
+
+\subsection{Acceptance Criteria}
+
+Reliable tag detection, acceptable localisation and tracking error for real-time control, stable PID behaviour without excessive oscillation, and continuous operation without critical failures. Specific numerical thresholds to be defined based on system requirements.
+
+\clearpage
+% ================================================================
+\section{Navigation, Avoidance and Helper-Free Docking}
+\label{sec:nav-plan}
+% ================================================================
+
+The navigation and docking pipeline was developed and tested first in simulation (Gazebo, ground-truth poses) and now also runs on the real modules: the same \texttt{algo\_node} drives the four physical modules through micro-ROS, using poses from the overhead AprilTag camera fused with wheel odometry (\texttt{/module\_i/fused/odom}, Section~\ref{sec:embedded}). Reconfiguration planning follows the parallel self-assembly method of Liu et al.\ \cite{liu2023}, developed for SMORES-EP. It has three stages: assigning each physical module to a position in the target configuration, determining the order in which modules connect, and driving each module into place to dock. Coordinated motion of multiple modules without collisions is handled by the prioritised route planner of Binder et al.\ \cite{binder2019,binder2017}.
+
+\textbf{Progress since PR2.} The three planning stages, grid navigation and T/B docking are now implemented in the \texttt{msrr\_control} package and were run in Gazebo with three modules assembling an L-shape, and on the real modules, where four modules assembled a T shape and a $2\times2$ square (Figure~\ref{fig:full-chain}). One node, \texttt{algo\_node}, reads every module's pose (ground truth in simulation, fused AprilTag + encoder odometry on the real modules), computes the plan once all poses are known, and sends velocity commands round by round at \SI{10}{Hz}, on the same command topics as the real module. \textbf{Avoidance between moving modules is not implemented yet.} Table~\ref{tab:nav-status} summarises the status.
+
+\begin{table}[H]
+\centering\small
+\caption{Status of the navigation and avoidance plan.}
+\label{tab:nav-status}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{2.5cm}@{}}
+\toprule
+\textbf{Part} & \textbf{Implementation} & \textbf{Status} \\
+\midrule
+Target shape & Tree of face-to-face connections; checked for connectivity, loops and overlapping modules & Done \\
+Task assignment & Root at the tree centroid; Hungarian algorithm on module-to-slot distances & Done \\
+Assembly sequence & Tree layers from the root; L/R parent faces first in the first layer & Done \\
+Grid navigation & 4-connected A* to a pre-dock point; assembled slots blocked & Done \\
+Avoidance between moving modules & Prioritised time-aware planning, conflict resolution, rescheduling & \textbf{Not implemented} \\
+Alignment and approach (T/B) & Turn to the goal heading, back into place & Done \\
+Alignment and approach (L/R) & Helper-free method (Section~\ref{sec:side-docking}) & Done \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ----------------------------------------------------------------
+\subsection{Navigation and Avoidance}
+
+\subsubsection{Planning Stages}
+
+A target configuration is represented as a tree in which each edge specifies the two connecting faces: T (top, the pan face), B (bottom), or L/R (the left and right wheel faces) \cite{liu2017}. A shape is given as a list of connections $(u, c_u, v, c_v)$ (face $c_u$ of slot $u$ docks to face $c_v$ of slot $v$). It must be connected, have exactly $n-1$ connections, and no two slots may fall on the same cell.
+
+\begin{enumerate}[topsep=2pt,itemsep=2pt,parsep=0pt,leftmargin=1.5em]
+\item \textbf{Task assignment.} A root slot $\tau$ is the centroid of the tree. Other slot poses are laid out from the root; a child slot $v$ docking its face $c_v$ to face $c_p$ of parent $p$ is placed at
+\begin{equation}
+  \bar{p}_v = \bar{p}_p \oplus
+  \big(w\cos\varphi_{c_p},\ w\sin\varphi_{c_p},\ \varphi_{c_p} + \pi - \varphi_{c_v}\big),
+\end{equation}
+where $\oplus$ is planar pose composition, $\varphi_T = 0$, $\varphi_L = \pi/2$, $\varphi_B = \pi$, $\varphi_R = -\pi/2$ are the face directions, and $w = \SI{0.107}{m}$ is the centre-to-centre distance of two docked modules. The physical module closest to the centroid is the physical root; it stays still. Assignment cost is the distance between relative positions, and the Hungarian algorithm \cite{kuhn1955,munkres1957} (SciPy \texttt{linear\_sum\_assignment}) minimises the total distance.
+\item \textbf{Assembly sequence.} The configuration is assembled outward from the root, one tree layer at a time, so all modules in the same layer can move in parallel. When several modules connect directly to the root, L/R connections are performed before T/B. The next round starts when every module of the current round has docked.
+\item \textbf{Docking.} Each module navigates to a \emph{pre-dock} point one grid cell further out than its goal, with the goal heading, then aligns with the target face and approaches it.
+\end{enumerate}
+
+\subsubsection{Navigation and Collision Avoidance}
+\label{sec:nav-avoid}
+
+The workspace is discretised into a grid \cite{liu2023}, and routes are planned over its cells. Each module is a differential-drive robot:
+\begin{equation}
+\begin{bmatrix} \dot{x} \\ \dot{y} \\ \dot{\theta} \end{bmatrix} =
+\begin{bmatrix} \cos\theta & 0 \\ \sin\theta & 0 \\ 0 & 1 \end{bmatrix}
+\begin{bmatrix} v \\ \omega \end{bmatrix}.
+\end{equation}
+
+\textbf{Implemented: grid navigation.} The grid is centred on the physical root. The cell size is \SI{0.107}{m}, equal to $w$, so every slot lies on a grid node. Each route runs from the start, through the nodes found by a 4-connected A* search (Manhattan heuristic), to the pre-dock point. The root and earlier-filled slots are blocked. The module follows the route with $\omega = 2e_\psi$ and $v = \min(v_\text{max}, 0.5d)$, driving forward only once $|e_\psi| < \SI{0.3}{rad}$. Speeds are limited to $v_\text{max} = \SI{0.049}{m/s}$ and $\omega_\text{max} = \SI{1}{rad/s}$. A waypoint counts as reached within \SI{2}{cm}, the pre-dock point within \SI{1}{cm}.
+
+\textbf{Not yet implemented: avoidance between moving modules.} Modules that move in the same round currently plan independently. The following parts remain to be implemented:
+
+\begin{itemize}
+\item \textbf{Prioritised planning.} Modules get a priority order and are planned sequentially with a time-aware A* search; a cell occupied by a previously planned module at a given time is blocked. Waiting is permitted, and reservations overlap slightly in time so cell swaps are caught.
+\item \textbf{Conflict resolution.} Five strategies in order: backtracking and waiting, yielding into a side branch at a crossing, yielding from the start cell, vacating the goal cell for a higher-priority module, and pushing the waiting position further along the route.
+\item \textbf{Rescheduling.} If no route is found, the maximum speed of the worst-conflicting module is reduced; if still insufficient, the priorities of the two most conflicting modules are swapped and planning repeats.
+\item \textbf{Execution.} Each route segment carries a precondition ``module $x$ has passed step $n$''; each module publishes its current step so others can check preconditions.
+\end{itemize}
+
+In place of this planner, the current code recovers reactively (Figure~\ref{fig:algo-fsm}): a module that makes no progress for \SI{5}{s}, or drifts more than \SI{3}{cm} off its route, gets a fresh grid route avoiding assembled slots and the other modules' current nodes (\texttt{replan.py}); and each round the goals are re-anchored to the measured poses of the root and docked modules (redone mid-round if the block is pushed more than \SI{2}{cm} / \SI{0.1}{rad}). Parallel wheel docks onto the same parent are serialised to avoid collisions.
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\textwidth]{../image/algo_state_machine.png}
+	\caption{Per-module state machine of \texttt{algo\_node}: navigation to the pre-dock point, T/B adjust and approach or L/R wheel dock, with reactive replanning and dock retries (dashed states).}
+	\label{fig:algo-fsm}
+\end{figure}
+
+\subsubsection{Alignment and Approach}
+\label{sec:nav-dock}
+
+On reaching its pre-dock point, the module aligns with the target face. For T/B connections it first turns in place ($\omega = 2e_\theta$) until the heading error is below \SI{0.05}{rad}, then approaches with $v = -0.5e_x$ and $\omega = -2e_\theta$ until $|e_x| < \SI{1}{cm}$, backing into place with its B face. The lateral error $e_y$ is corrected while backing in: the module steers towards a point \texttt{approach\_lookahead} = \SI{5}{cm} out on the goal's $x$ axis. On the real modules a dock that overshoots the slot by more than \SI{1}{cm}, or ends more than \SI{1}{cm} / \SI{0.1}{rad} off, backs out to the pre-dock point and retries (up to two retries). A connection in which the \emph{moving} module uses an L or R face cannot be done this way, because a differential-drive module cannot move sideways; \texttt{algo\_node} hands these connections to the helper-free wheel dock of Section~\ref{sec:side-docking}.
+
+\subsubsection{Test Procedure}
+
+\textbf{Simulation setup.} Gazebo Fortress spawns $N$ modules in a row, each with its own differential-drive controller. Ground-truth poses replace AprilTag localisation, and linear speed is limited to \SI{0.049}{m/s}.
+
+\textbf{Real setup.} Four modules on the lab floor under the overhead camera, with \texttt{algo\_node} running \texttt{algo\_real.yaml}: poses from \texttt{fused/odom}, linear speed limited to the measured \SI{0.0505}{m/s}, and a reactive collision check (another module within \SI{0.12}{m} ahead, $\pm$\ang{45}) that backs the module off for \SI{1}{s} and replans.
+
+\textbf{Tests.} In increasing order of complexity: the planner in isolation; single-module navigation; two-module conflict scenarios (head-on, crossing, occupied goal, narrow passage); alignment and approach; and finally assembly of the goal configurations. The two-module conflict scenarios wait for the avoidance planner.
+
+\textbf{Unit tests.} Thirteen offline tests of the planner and the grid pass: root selection for 4- and 5-module chains, slot layout of a T--T pair, rounds of a five-module cross with a tail, loop rejection, L-shape acceptance, nearest-module assignment, grid frame conversion, and A* on a straight line, around a blocked node and with no path.
+
+\textbf{Initial test case.} Three modules side by side ($v_3$--$v_2$--$v_1$, joined L to R). The middle module becomes the root; both outer modules connect to it in parallel (Table~\ref{tab:nav-n1}). As this uses only L/R connections, it needs the L/R docking of Section~\ref{sec:side-docking}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Expected planner output for three modules side by side (start $y = -0.3, 0, 0.3$\,m).}
+\label{tab:nav-n1}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Target position} & \textbf{Assigned module} & \textbf{Goal pose $(x, y, \theta)$} \\
+\midrule
+$v_2$ (root) & module\_2 (root) & $(0,\ 0,\ 0^\circ)$ \\
+$v_1$ & module\_3 & $(0,\ +0.1,\ 0^\circ)$ \\
+$v_3$ & module\_1 & $(0,\ -0.1,\ 0^\circ)$ \\
+\midrule
+\multicolumn{3}{@{}l}{Parallel connections: (module\_3, R, module\_2, L), (module\_1, L, module\_2, R)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{L-shape test (first simulation).} Connections $(1, B, 0, T)$ and $(2, B, 0, L)$, with both moving modules docking with their B face. Slot~0 (the corner) is the only valid root. module\_2 is the physical root, the L-face connection comes first, and in round~2 module\_1 goes around the root and backs onto its T face (Table~\ref{tab:nav-lshape}, Figure~\ref{fig:nav-lshape}).
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Planner output for the L-shape test (world frame).}
+\label{tab:nav-lshape}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Slot} & \textbf{Module} & \textbf{Pre-dock $(x, y)$ [m]} & \textbf{Goal $(x, y, \theta)$} \\
+\midrule
+0 (root) & module\_2 & -- & $(0,\ 0,\ 0^\circ)$, does not move \\
+2 & module\_3 & $(0,\ 0.214)$ & $(0,\ 0.107,\ 90^\circ)$ \\
+1 & module\_1 & $(0.214,\ 0)$ & $(0.107,\ 0,\ 0^\circ)$ \\
+\midrule
+\multicolumn{4}{@{}l}{Round 1: (module\_3, B, module\_2, L) \qquad Round 2: (module\_1, B, module\_2, T)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[x=12cm, y=12cm, font=\sffamily\scriptsize, >={Stealth[length=1.6mm]}]
+  % grid nodes
+  \foreach \i in {-1,...,3} \foreach \j in {-3,...,3}
+    \fill[black!30] (0.107*\i, 0.107*\j) circle (0.5pt);
+  % goal slots
+  \draw[thick, dashed] (0.107-0.045,-0.045) rectangle (0.107+0.045,0.045);
+  \draw[thick, dashed] (-0.045,0.107-0.045) rectangle (0.045,0.107+0.045);
+  \node[anchor=west] at (0.157,0.045) {slot 1};
+  \node[anchor=west] at (0.050,0.140) {slot 2};
+  % start poses
+  \draw[thick, fill=black!10] (-0.045,-0.345) rectangle (0.045,-0.255);
+  \draw[thick, fill=stmorange] (-0.045,-0.045) rectangle (0.045,0.045);
+  \draw[thick, fill=black!10] (-0.045,0.255) rectangle (0.045,0.345);
+  \node[anchor=east] at (-0.055,-0.300) {module\_1};
+  \node[anchor=east, align=right] at (-0.055,0) {module\_2\\(root, fixed)};
+  \node[anchor=east] at (-0.055,0.300) {module\_3};
+  \foreach \y in {-0.3,0,0.3} \draw[->, thick] (0,\y) -- (0.035,\y);
+  % round 1: module_3
+  \draw[very thick, red!70!black, ->] (0,0.3) -- (0,0.321) -- (0,0.214);
+  \draw[thick, red!70!black, dashed, ->] (0.012,0.214) -- (0.012,0.152);
+  \fill[red!70!black] (0,0.214) circle (1.2pt);
+  \node[anchor=west, text=red!70!black] at (0.06,0.24) {round 1};
+  % round 2: module_1
+  \draw[very thick, blue!70!black, ->] (0,-0.3) -- (0,-0.321) -- (0,-0.107)
+       -- (0.107,-0.107) -- (0.107,0) -- (0.214,0);
+  \draw[thick, blue!70!black, dashed, ->] (0.214,0.014) -- (0.152,0.014);
+  \fill[blue!70!black] (0.214,0) circle (1.2pt);
+  \node[anchor=west, text=blue!70!black] at (0.125,-0.2) {round 2};
+  \node[anchor=west] at (0.225,0) {pre-dock};
+  % axes
+  \draw[->] (0.24,-0.33) -- (0.30,-0.33) node[right] {$x$};
+  \draw[->] (0.24,-0.33) -- (0.24,-0.27) node[above] {$y$};
+\end{tikzpicture}
+\caption{L-shape test: planned grid routes from the spawn poses (grid nodes every \SI{0.107}{m}). Solid lines: routes to the pre-dock points; dashed: back-in approach to the slot.}
+\label{fig:nav-lshape}
+\end{figure}
+
+\textbf{Next steps.}
+\begin{itemize}[topsep=2pt,itemsep=2pt,parsep=0pt,beginpenalty=10000]
+\item Implement avoidance between moving modules and run the two-module conflict scenarios.
+\item Skip the first grid node of a route when it lies behind the module.
+\item Join docked modules in simulation with Gazebo detachable joints.
+\end{itemize}
+
+% ----------------------------------------------------------------
+\clearpage
+\subsection{Helper-Free Side (L/R) Docking}
+\label{sec:side-docking}
+
+\subsubsection{Gap in the Original Method}
+
+In the parallel self-assembly method of Liu et al.\ \cite{liu2023}, an L/R connection (a module docking with its wheel face) needs a \textbf{helper module} to lift the moving module during docking. This adds time, adds tasks to the assembly sequence, and needs an extra module that is free and close by. Docking through a wheel face is hard for two reasons:
+
+\begin{enumerate}[topsep=2pt,itemsep=2pt,parsep=0pt,leftmargin=1.5em]
+\item \textbf{The wheel face cannot move sideways.} The face points along the wheel axle, and a differential-drive module cannot move along its axle, so it cannot simply drive its wheel face straight into the parent as it does for T/B connections.
+\item \textbf{The wheel face turns while the module drives.} The face is part of the wheel, so its angle changes as the module moves. The EP connector only mates when the pattern on the wheel face lines up with the parent face, so the final wheel angle is also a docking condition.
+\end{enumerate}
+
+\subsubsection{Trajectory Planning by Wolfe et al.}
+
+To remove the need for a helper, we use the trajectory-planning method of Wolfe et al.\ \cite{wolfe2010}. Their modules also dock through their wheels, so the final wheel angle must be controlled, not only the position and heading. One difference: in Wolfe et al.\ the wheel face has two-fold symmetry (a valid angle repeats every $\pi$), while our EP face has four-fold symmetry (every $\pi/2$), giving twice as many valid final wheel angles to choose from.
+
+\subsubsection{Turn, Straight, Turn, Straight}
+
+Wolfe et al.\ show the module can always reach the goal with four segments: \textbf{turn, straight, turn, straight}. Each turn is a pivot about the docking wheel (the docking wheel is held still and only the other wheel turns), so the docking wheel's angle changes \emph{only} during the two straights, and its rotation equals the sum of the two straight lengths divided by the wheel radius (Figure~\ref{fig:side-dock-steps}).
+
+\begin{enumerate}[topsep=2pt,itemsep=2pt,parsep=0pt,leftmargin=1.5em]
+\item \textbf{Turn.} At the start pose $\mathbf{p}_0$, the module pivots about its docking wheel to face the intermediate point $\mathbf{p}_1$.
+\item \textbf{Straight.} The module drives straight from $\mathbf{p}_0$ to $\mathbf{p}_1$.
+\item \textbf{Turn.} At $\mathbf{p}_1$, it pivots about the docking wheel again to the final heading $\theta_f$, so its wheel face is in line with the parent face.
+\item \textbf{Straight.} It drives straight from $\mathbf{p}_1$ to $\mathbf{p}_f$, sliding the wheel face along the line of the parent face until it docks.
+\end{enumerate}
+
+\begin{figure}[!htbp]
+	\centering
+	\begin{subfigure}[b]{0.45\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/side_dock_1_start.png}
+		\caption{Start pose $\mathbf{p}_0$ and the planned path.}
+	\end{subfigure}
+	\hfill
+	\begin{subfigure}[b]{0.45\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/side_dock_2_first_straight.png}
+		\caption{After the first turn and straight, at $\mathbf{p}_1$.}
+	\end{subfigure}
+	\par\vspace{6pt}
+	\begin{subfigure}[b]{0.45\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/side_dock_3_second_pivot.png}
+		\caption{After the second turn, at heading $\theta_f$.}
+	\end{subfigure}
+	\hfill
+	\begin{subfigure}[b]{0.45\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/side_dock_4_docked.png}
+		\caption{After the final straight, docked at $\mathbf{p}_f$.}
+	\end{subfigure}
+	\caption{Helper-free L/R docking with turn, straight, turn, straight. The orange line is the path of the docking wheel; dots on the dashed line are candidate positions for $\mathbf{p}_1$.}
+	\label{fig:side-dock-steps}
+\end{figure}
+
+\subsubsection{Wheel Angle Constraint}
+
+Because the docking wheel only turns during the straights, the plan is two lines added together. The only thing left is to choose $\mathbf{p}_1$ so that the total length of the two lines turns the docking wheel to a valid angle. With four-fold symmetry, the final wheel angle may be $\phi_f + k\pi/2$, so:
+\begin{equation}
+|\mathbf{p}_1 - \mathbf{p}_0| + |\mathbf{p}_f - \mathbf{p}_1| = c_k = r\left(\phi_f - \phi_{d,0} + k\frac{\pi}{2}\right), \qquad k \in \mathbb{Z},\ c_k > 0.
+\end{equation}
+$\mathbf{p}_1$ must also lie on the line through $\mathbf{p}_f$ along the final driving direction, so the last straight runs along the parent face. Each $k$ gives one candidate $\mathbf{p}_1$ on that line. Candidates whose final straight is too short, or that would cross the parent, are rejected, and the cheapest valid plan is chosen.
+
+\subsubsection{Simulation Implementation}
+
+The method is implemented in the \texttt{msrr\_control} ROS~2 package and tested in Gazebo. It has a planner (\texttt{wheel\_dock\_plan.py}, no ROS code) and an executor (\texttt{wheel\_dock.py}). \texttt{algo\_node} first drives the moving module along its grid route to a pre-dock point, then hands control to the executor. Both read the module pose from Gazebo ground truth and the wheel angles from \texttt{joint\_states}.
+
+\textbf{Planner.} Computes one plan from the module's current pose and docking-wheel angle:
+\begin{itemize}[topsep=2pt,itemsep=2pt,parsep=0pt]
+\item The goal $\mathbf{p}_f$ is the docking-wheel centre at the target slot, moved \SI{3}{mm} away from the parent so the EP magnets close the last gap.
+\item $\mathbf{p}_1 = \mathbf{p}_f + s\,\mathbf{h}(\theta_f)$ is searched over $\SI{0.16}{m} \le |s| \le \SI{0.5}{m}$ on both sides of $\mathbf{p}_f$. Valid $s$ are roots of $\sin\!\big(2(\phi_{d,\mathrm{end}}(s) - \phi_f)\big)$, found by sign change and bisection.
+\item Each candidate is checked for collisions with the parent (separating-axis test every \SI{1}{cm} along both straights).
+\item Cost is $\sqrt{2}\,(\text{straight length}) + W\,(|\Delta\theta_1| + |\Delta\theta_2|)$; candidates with $\geq$\SI{1}{cm} clearance are preferred.
+\end{itemize}
+
+\textbf{Executor.} Runs the four segments in closed loop at \SI{10}{Hz}:
+\begin{itemize}[topsep=2pt,itemsep=2pt,parsep=0pt]
+\item \textbf{Pivot:} commands $v = \pm\omega W/2$ so the docking wheel's speed is zero; stops when heading error $<\SI{0.03}{rad}$.
+\item \textbf{Straight:} proportional speed, corrects heading and sideways error; stops when the docking wheel is within \SI{3}{mm} of the segment end.
+\item If a segment ends more than \SI{1}{cm} from the plan, the rest is recomputed from the current pose.
+\item At the end, the wheel-angle error mod $\pi/2$ is reported, and the dock is accepted if below \SI{0.2}{rad}.
+\end{itemize}
+
+Model values: $r = \SI{0.05}{m}$, $W = \SI{0.09665}{m}$, body size \SI{0.107}{m}, top wheel speed \SI{0.049}{m/s}.
+
+\subsubsection{Simulation Results}
+
+\textbf{Test.} Two modules spawned \SI{0.3}{m} apart along $y$, both facing $+x$, with target connection \texttt{1,L,0,R}. The planner chose \texttt{module\_1} as the root; \texttt{module\_2} must dock its left wheel face onto the root's right face, finishing on the far side of the root. The run was repeated twice from the same start (Figures~\ref{fig:sim-side-dock-shots} and~\ref{fig:sim-side-dock-path}, Table~\ref{tab:sim-side-dock}).
+
+\begin{figure}[!htbp]
+	\centering
+	\begin{subfigure}[b]{0.31\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/sim_side_dock_start.png}
+		\caption{Start.}
+	\end{subfigure}
+	\hfill
+	\begin{subfigure}[b]{0.31\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/sim_side_dock_nav_collision.png}
+		\caption{Navigation: hits the root corner.}
+		\label{fig:sim-shot-collision}
+	\end{subfigure}
+	\hfill
+	\begin{subfigure}[b]{0.31\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/sim_side_dock_dock_start.png}
+		\caption{Pre-dock reached; wheel dock starts.}
+	\end{subfigure}
+	\par\vspace{6pt}
+	\begin{subfigure}[b]{0.31\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/sim_side_dock_straight1.png}
+		\caption{First straight, towards $\mathbf{p}_1$.}
+	\end{subfigure}
+	\hfill
+	\begin{subfigure}[b]{0.31\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/sim_side_dock_pivot2.png}
+		\caption{At $\mathbf{p}_1$ after the second pivot.}
+	\end{subfigure}
+	\hfill
+	\begin{subfigure}[b]{0.31\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/sim_side_dock_docked.png}
+		\caption{Docked after the final straight.}
+	\end{subfigure}
+	\caption{Gazebo top view of helper-free L/R docking (connection \texttt{1,L,0,R}).}
+	\label{fig:sim-side-dock-shots}
+\end{figure}
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=0.62\textwidth]{../image/sim_side_dock_path.png}
+	\caption{Planned and executed paths of the successful run. Blue: grid navigation to the pre-dock point. Red: executed path of the docking wheel; dashed: the plan. The root was pushed when the moving module hit it during navigation.}
+	\label{fig:sim-side-dock-path}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering
+\caption{Measured values of the successful run (ground truth from Gazebo).}
+\label{tab:sim-side-dock}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Quantity} & \textbf{Plan} & \textbf{Executed} \\
+\midrule
+First straight (forward) & \SI{0.294}{m} & \SI{0.289}{m} \\
+Second straight (reverse) & \SI{0.206}{m} & \SI{0.199}{m} \\
+Movement of held wheel, pivot 1 / pivot 2 & 0 / 0 & \SI{9.2}{mm} / \SI{3.1}{mm} \\
+Final docking-wheel position error (along / normal to face) & -- & \SI{2.1}{mm} / \SI{1.6}{mm} \\
+Final heading error (world / relative to parent) & -- & \ang{0.2} / \ang{2.2} \\
+Final wheel-angle error (mod $\pi/2$) & 0 & \SI{0.046}{rad} (\ang{2.7}) \\
+Effective rolling radius & \SI{0.0500}{m} & \SI{0.0496}{m} \\
+Wheel-dock time / whole run (sim time) & -- & \SI{16.2}{s} / \SI{52.5}{s} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The four-segment plan works as intended: during both pivots the docking wheel's joint angle did not change, so the wheel only turned during the two straights. The module finished \SI{2}{mm} from $\mathbf{p}_f$, and the wheel angle was \SI{0.046}{rad} from a valid angle. However, the second run from the same start \textbf{failed} with ``no clear docking plan'', so the method was not yet reliable at that point.
+
+\textbf{Closed-loop evaluation.} A headless closed-loop campaign of \num{15994} runs (code \texttt{de09362}) then drove six fixes into the docking (T-dock-107-mm-short, goal-follows-parent, pose-noise rejection, straight end-condition, obstacle-aware planner, serial wheel docks). Wheel-face docking then reaches 85\,\% (ideal) / 46\,\% (realistic) and end docks 98\,\% / 93\,\% (overall 94\,\% / 71\,\%), see Figure~\ref{fig:sim-eval}. Under realistic sensing the wheel-angle error p95 (\SI{0.30}{rad}) still exceeds the \SI{0.2}{rad} tolerance, so a short-range IR / face-alignment stage or better localisation is needed.
+
+\textbf{Success criterion.} A run counts as a success only if it finishes with every module docked and each module within \SI{10}{mm} and \ang{5} of its parent face (for wheel-face docks the docking-wheel angle must also be within \SI{0.2}{rad}). This is a threshold chosen for the study, not the real EP-magnet capture tolerance --- the connector's physical pull-in window has not been measured yet, so the real magnet may accept a tighter or wider error than this.
+
+\textbf{Sensing noise (not a calibrated sensor model).} \emph{Ideal} uses ground-truth pose with no noise. \emph{Realistic} adds Gaussian pose noise of \SI{2}{mm} / \ang{1}, about \SI{100}{ms} latency, 3\,\% wheel slip and a $-2\ldots+1$\,\% rolling-radius bias; \emph{harsh} roughly doubles each (\SI{5}{mm} / \ang{2}, about \SI{200}{ms}, 6\,\% slip, $-4\ldots+2$\,\%). The noise is not from a sensor study --- the position figure is the overhead AprilTag camera's per-pixel ground footprint scaled about $\times2$ for realistic and $\times2$ again for harsh, and the latency is twice the worst-case pose-topic period measured with \texttt{ros2 topic hz} ($\approx$\SI{50}{ms}, $\approx$\SI{20}{Hz}): \SI{100}{ms} for realistic and $\times2$ again (\SI{200}{ms}) for harsh.
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=0.95\textwidth]{../image/sim_eval_closed_loop.png}
+	\caption{Closed-loop simulation evaluation (\num{15994} runs). (a) Success by dock type and sensing condition; (b) success versus module count; (c) wheel-dock final angle error (p95) against the \SI{0.2}{rad} tolerance; (d) ablation: serial versus parallel wheel docks.}
+	\label{fig:sim-eval}
+\end{figure}
+
+\subsubsection{Flaws Found and Current Status}
+
+The first two runs exposed seven flaws. Table~\ref{tab:flaws} lists them with their status in the current code, after the closed-loop campaign above and the first runs on the real modules.
+
+\begin{table}[!htbp]
+\centering\footnotesize
+\caption{Flaws found in the first wheel-dock runs and their current status.}
+\label{tab:flaws}
+\begin{tabularx}{\linewidth}{@{}c >{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{2.1cm}@{}}
+\toprule
+\textbf{\#} & \textbf{Flaw} & \textbf{Fix / current state} & \textbf{Status} \\
+\midrule
+1 & Collision during navigation (grid cell = body width, corner cut; root pushed \SI{2}{mm}, \ang{2.4}--\ang{3.4}) & Reactive collision check with back-off and replan; obstacle-aware wheel-dock planner (\SI{1}{cm} clearance preferred); goals re-anchored if the structure is pushed. The grid still has no extra clearance margin. & Mitigated \\
+2 & Goal does not follow the parent & Goal recomputed from the parent's measured pose (\texttt{slot\_from\_parent()}), re-anchored each round and mid-round if pushed $>$\SI{2}{cm} / \SI{0.1}{rad} & Fixed \\
+3 & Held wheel slips during pivots (\SI{9.2}{mm}) & Crossing test on the straights and a snap of the last straight by up to \SI{6}{mm}; the plan is still only recomputed above \SI{1}{cm} error & Mostly fixed \\
+4 & Straights end on position, not on wheel angle & Same crossing test and snap; straights still end on position, not on the wheel encoder angle & Mostly fixed \\
+5 & Heading error left after pivots (\SI{0.03}{rad}) & Corrected during the final straight only & Open \\
+6 & Target wheel angle not calibrated (mirror offset 0) & Still uncalibrated. The real modules have no wheel encoder yet (\texttt{has\_wheel\_encoder: false}): the wheel is marked with tape and the plan only turns it a whole multiple of $\pi/2$ & Open \\
+7 & Ideal sensing and a small test & Closed-loop campaign of \num{15994} runs with ideal, realistic and harsh sensing and 3--6 modules (Figure~\ref{fig:sim-eval}); four real modules assembled T and $2\times2$ shapes & Fixed \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Next steps.}
+\begin{itemize}[topsep=2pt,itemsep=2pt,parsep=0pt]
+\item Raise wheel-face docking under realistic sensing (46\,\%): the wheel-angle error p95 (\SI{0.30}{rad}) exceeds the \SI{0.2}{rad} tolerance, so add a short-range IR / face-alignment stage (Phase B) or better localisation.
+\item Add the wheel encoder on the real modules, calibrate the wheel-angle mirror offset, and end the straights on the encoder angle.
+\item Replace the stopgap avoidance (serial wheel docks, reactive back-off) with the prioritised planner of Section~\ref{sec:nav-avoid}, and add a clearance margin to the grid.
+\item Measure the EP-Face capture window and set the success thresholds from it instead of the study values.
+\end{itemize}
+
+\clearpage
+% ================================================================
+\section{Embedded System}
+\label{sec:embedded}
+% ================================================================
+
+This section describes the Phase A embedded system of the module: the low-level motor controller (STM32), the communication and kinematics node (ESP32, micro-ROS \cite{microros}) and the link between them. All four modules use the same hardware and firmware.
+
+\begin{table}[H]
+\centering\small
+\caption{Embedded configuration, identical on all modules.}
+\label{tab:emb-config}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Item} & \textbf{Configuration} \\
+\midrule
+Motor controller & STM32F401CCU6 (\SI{84}{MHz}, 256\,KB flash / 64\,KB RAM), project \texttt{MRR\_A1\_F401} \\
+Communication MCU & ESP32-C3 (Seeed XIAO ESP32-C3), micro-ROS node \texttt{esp32\_module} \\
+Motor PWM limit & Hard limit 50\,\% duty ($d_\text{max} = 0.5$) \\
+ESP32--STM32 link & USART2, 115200 baud; XIAO GPIO9 (TX), GPIO10 (RX) \\
+Network & ASUS Wi-Fi router; the PC and all modules join the same network, and the PC runs the micro-ROS agent (UDP port 8888) for all modules \\
+ROS~2 & Humble, one namespace per module (\texttt{/module\_N}), domain ID 12 \\
+Bring-up tools & \texttt{test\_stm32.py} and functional-test firmware for the F401 and the ESP32-C3 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ----------------------------------------------------------------
+\subsection{System Architecture}
+
+The system has three processing levels, each with one job (Figure~\ref{fig:emb-arch}):
+
+\begin{enumerate}[topsep=2pt,itemsep=2pt,parsep=0pt,leftmargin=1.5em]
+\item \textbf{PC (ROS~2 Humble)} decides what the modules should do. The team's \texttt{msrr\_control} package (\texttt{algo\_node}) plans the assembly, navigates each module on a grid and performs the wheel-face docking at \SI{10}{Hz}, using module poses from \texttt{msrr\_localization}. Localisation is a full pipeline: an overhead camera (USB webcam or ESP32-CAM) detects an AprilTag on each module, a per-tag constant-velocity Kalman filter (\texttt{tag\_tracker} / \texttt{tag\_filter}) with latency compensation and an image-to-floor homography (\texttt{tag\_calibrate} or two anchor tags) give the floor pose, and a per-module EKF (\texttt{fusion\_filter} / \texttt{fusion\_node}) fuses it with the \texttt{esp32/vel\_state} encoder twist, dead-reckoning about \SI{1}{s} when a tag is hidden and publishing \texttt{/module\_i/fused/odom}. The micro-ROS agent, on the same PC, forwards commands to each module over Wi-Fi (UDP).
+\item \textbf{ESP32-C3} (micro-ROS node \texttt{esp32\_module}) converts body commands into joint targets (inverse kinematics), applies timeouts and joint limits, and publishes feedback computed with forward kinematics.
+\item \textbf{STM32F401} (bare-metal, HAL) makes each motor follow its target: it reads four quadrature encoders, runs the cascaded PID at \SI{1}{kHz} and drives two TB6612FNG H-bridges with \SI{20}{kHz} PWM.
+\end{enumerate}
+
+\begin{figure}[p]
+	\centering
+	\includegraphics[width=0.86\textwidth]{../image/embedded_architecture_f401_c3.png}
+	\caption{Embedded architecture of one module: the PC runs ROS~2 and the micro-ROS agent (UDP 8888); the ESP32-C3 runs the micro-ROS node and the STM32F401 closes the motor loops, linked over UART.}
+	\label{fig:emb-arch}
+\end{figure}
+
+\textbf{Note:} each module (STM32F401CCU6 + ESP32-C3) uses this same three-level architecture; the ROS~2 interface below (Table~\ref{tab:emb-topics}) is identical to the simulation, so a commander node can drive the simulated or the real module with the same topic names.
+
+\begin{table}[H]
+\centering\small
+\caption{ROS~2 topics of the node \texttt{esp32\_module}.}
+\label{tab:emb-topics}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{6.2cm} c >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Topic / message type} & \textbf{Dir.} & \textbf{Content} \\
+\midrule
+\texttt{diff\_drive\_controller/\allowbreak cmd\_vel\_unstamped} (\texttt{geometry\_msgs/\allowbreak Twist}) & sub & $v$ [m/s] (\texttt{linear.x}), $\omega$ [rad/s] (\texttt{angular.z}) \\
+\texttt{head\_position\_controller/\allowbreak commands} (\texttt{std\_msgs/\allowbreak Float64MultiArray}) & sub & $[\theta_\text{tilt}, \theta_\text{pan}]$ [rad] \\
+\texttt{esp32/vel\_state} (\texttt{geometry\_msgs/Twist}) & pub & measured $v$, $\omega$ from the wheel encoders, \SI{20}{Hz} \\
+\texttt{esp32/head\_state} (\texttt{geometry\_msgs/Vector3}) & pub & $x = \theta_\text{tilt}$, $y = \theta_\text{pan}$ [rad], \SI{20}{Hz} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ----------------------------------------------------------------
+\subsection{Hardware and Pin Map}
+
+Each module uses one STM32F401CCU6 board, one ESP32-C3 board, two TB6612FNG dual H-bridge modules and four N20 gearmotors (298:1 gearbox, 7\,PPR magnetic encoder). All four motors drive a 9T pinion meshing a 48T spur gear: the two outer spurs drive the wheels, and the two inner spurs both mesh the 46T crown gear of the pan/tilt face.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Motor channel assignment and calibrated signs (A-1 carrier board). Driver standby: PC15. LED: PC13. ESP32 link: USART2, PA2 (TX), PA3 (RX). USB CDC on PA11/PA12.}
+\label{tab:emb-pinmap}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}clllllcc@{}}
+\toprule
+\textbf{Idx} & \textbf{Name} & \textbf{Role} & \textbf{PWM (TIM3)} & \textbf{IN1 / IN2} & \textbf{Encoder} & \textbf{Dir.} & \textbf{Enc.} \\
+\midrule
+0 & M1\_iL & inner left spur  & CH1, PA6 & PB12 / PA10 & TIM1 (PA8, PA9), 16-bit  & $-1$ & $-1$ \\
+1 & M2\_iR & inner right spur & CH2, PA7 & PB8 / PB9   & TIM2 (PA15, PB3), 32-bit & $+1$ & $+1$ \\
+2 & M3\_L  & left wheel       & CH3, PB0 & PA4 / PA5   & TIM4 (PB6, PB7), 16-bit  & $-1$ & $-1$ \\
+3 & M4\_R  & right wheel      & CH4, PB1 & PB4 / PB5   & TIM5 (PA0, PA1), 32-bit  & $+1$ & $+1$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=0.7\textwidth,height=0.5\textheight,keepaspectratio]{../image/carrier_board_f401_c3.jpg}
+	\caption{Module electronics on the carrier board: STM32F401 and ESP32-C3 between the wheels, with the TB6612FNG drivers below.}
+	\label{fig:emb-carrier}
+\end{figure}
+
+The direction and encoder signs are changed together, so a positive duty always gives a positive encoder count and the closed loop keeps the right sign. This map was confirmed on all four modules.
+
+% ----------------------------------------------------------------
+\subsection{STM32F401 Firmware}
+
+The CubeMX project \texttt{MRR\_A1\_F401} is built with CMake and \texttt{arm-none-eabi-gcc}. The CubeMX \texttt{main.c} only calls \texttt{App\_Init()} and \texttt{App\_MainLoop()}; the application is in five files: \texttt{config.h} (every tunable number), \texttt{motor.c} (PWM, direction pins, encoders), \texttt{pid.c}, \texttt{protocol.c} and \texttt{app.c} (control loop, frame handling, telemetry, watchdog).
+
+\subsubsection{Clock and Timers}
+
+\begin{table}[H]
+\centering\small
+\caption{STM32F401 clock and timer configuration.}
+\label{tab:f401-clock}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{4.4cm}@{}}
+\toprule
+\textbf{Function} & \textbf{Setting} & \textbf{Result} \\
+\midrule
+System clock & HSE \SI{25}{MHz}, PLL M=25, N=336, P=4, Q=7 & SYSCLK \SI{84}{MHz}, USB \SI{48}{MHz} \\
+PWM (TIM3 CH1--4) & PSC 0, ARR 4199 & \SI{84}{MHz} / 4200 = \SI{20}{kHz} \\
+Control tick (TIM10) & PSC 83, ARR 999 & \SI{84}{MHz} / 84 / 1000 = \SI{1}{kHz} \\
+Encoders & TIM1, TIM2, TIM4, TIM5, encoder mode TI12 & $\times4$ quadrature decoding \\
+UART to ESP32 & USART2, 115200 8N1, DMA RX (circular) and TX & \SI{50}{Hz} frames each way \\
+USB & OTG FS, CDC virtual COM port & bench testing from the PC \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Encoder Scaling and Velocity Estimate}
+
+Every motor is reported as the angle of its 48T spur gear. With the 7\,PPR encoder, $\times4$ decoding, the 298:1 gearbox and the 9T/48T stage, one spur-gear revolution is
+\begin{equation}
+N_c = 4 \cdot 7 \cdot 298 \cdot \frac{48}{9} = \num{44501}\ \text{counts}, \quad \Delta\theta = \frac{2\pi}{N_c} = \SI{1.41e-4}{rad}.
+\end{equation}
+The velocity is computed every $T = \SI{1}{ms}$ from the count change $\Delta n_k$ and smoothed with a first-order low-pass filter ($\alpha = 0.1$):
+\begin{equation}
+\hat{\omega}_k = \hat{\omega}_{k-1} + \alpha\left(\frac{2\pi\,\Delta n_k}{N_c T} - \hat{\omega}_{k-1}\right).
+\end{equation}
+16-bit timers are unwrapped through a signed 16-bit difference and 32-bit timers through a signed 32-bit difference, so counter overflow causes no jump.
+
+\subsubsection{Control Loop}
+
+The \SI{1}{kHz} TIM10 interrupt runs a cascaded controller for each motor. Wheels (M3\_L, M4\_R) use velocity mode; the inner spurs (M1\_iL, M2\_iR) use position mode, where an outer loop at \SI{100}{Hz} turns the position error into a velocity reference limited to $\pm\SI{0.9}{rad/s}$. The inner loop is
+\begin{equation}
+u = \operatorname{sat}_{\pm d_\text{max}}\!\left(K_{ff}\,\omega^* + K_p e + K_i\!\int e\,dt - K_d\frac{d\hat{\omega}}{dt}\right), \qquad e = \omega^* - \hat{\omega},
+\end{equation}
+with derivative on measurement (no derivative kick), conditional integration (anti-windup) and PID output limits equal to the PWM limit $d_\text{max}$. A mode change resets the PID states. Four modes exist: stop (coast), velocity, position and duty (open loop, for testing). The controller itself is described in Section~\ref{sec:pid-impl}.
+
+\begin{table}[H]
+\centering\small
+\caption{Controller parameters in the current \texttt{config.h}.}
+\label{tab:pid-params}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.6cm} >{\raggedright\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Parameter} & \textbf{Value} & \textbf{Note} \\
+\midrule
+$K_p$, $K_i$, $K_d$ (velocity) & 1.00, 0, 0 & P-only; works on all four modules \\
+$K_{ff}$ & 0 & feed-forward disabled during tuning \\
+$K_{p,\text{pos}}$, $K_{i,\text{pos}}$, $K_{d,\text{pos}}$ & 0, 0, 0 & position loop unused (no pan/tilt in Phase A) \\
+Position-loop velocity limit & \SI{0.9}{rad/s} & just below the \SI{0.98}{rad/s} top speed \\
+Duty limit $d_\text{max}$ & 0.5 & hard limit \\
+Velocity filter $\alpha$ & 0.10 & $\tau \approx \SI{9.5}{ms}$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The velocity loop uses a proportional gain only ($K_p = 1.0$), which gives stable wheel-speed tracking on all four modules and is used for the assembly tests. The position loop is not used in Phase A, where only the wheels are controlled.
+
+\subsubsection{PID Controller Implementation}
+\label{sec:pid-impl}
+
+Every motor has two instances of the same controller structure (\texttt{PidCtrl} in \texttt{pid.c}): a velocity PID and a position PID. \texttt{Pid\_Update(pid, setpoint, meas, dt)} is called at a fixed rate, and \texttt{dt} is that period in seconds. Figure~\ref{fig:pid-cascade} shows how the two loops are connected.
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\textwidth]{../image/cascaded_pid_controller.png}
+	\caption{Cascaded motor controller for one wheel: position PID $\rightarrow$ velocity PID $\rightarrow$ duty clamp $\rightarrow$ motor, with quadrature-encoder feedback and feed-forward $K_{ff}$ ($K_{ff} = 0$ in the current firmware).}
+	\label{fig:pid-cascade}
+\end{figure}
+
+\textbf{Discrete control law.} At step $k$, with setpoint $r_k$, measurement $y_k$ and sample period $\Delta t$:
+\begin{align}
+e_k &= r_k - y_k, \\
+I_k' &= I_{k-1} + K_i\, e_k\, \Delta t, \\
+D_k &= -K_d\,\frac{y_k - y_{k-1}}{\Delta t}, \\
+u_k^{\text{raw}} &= K_p e_k + I_k' + D_k, \qquad u_k = \operatorname{sat}_{[u_\text{min},\,u_\text{max}]}\!\left(u_k^{\text{raw}}\right).
+\end{align}
+The integral state stores the term already multiplied by $K_i$, so changing $K_i$ does not cause a jump in the output. The derivative acts on the measurement instead of the error, so a sudden change of the setpoint produces no derivative kick, and it is skipped on the first sample after a reset because $y_{k-1}$ does not exist yet.
+
+\textbf{Anti-windup.} The integral is updated by conditional integration: it is advanced ($I_k = I_k'$) when the output is not saturated, or when the raw output is above $u_\text{max}$ with $e_k < 0$ (or below $u_\text{min}$ with $e_k > 0$); otherwise the integral is frozen ($I_k = I_{k-1}$). The integral therefore keeps growing only while the error is pushing the output back out of saturation. Because the velocity-PID limits $\pm d_\text{max}$ equal the real PWM limit, the controller never ``thinks'' it can output more than the motor driver will accept.
+
+\textbf{Loops of the cascaded controller} (values from \texttt{config.h} and \texttt{app.c}):
+\begin{itemize}
+\item \textbf{Velocity PID} --- \SI{1}{kHz} (every tick), $\Delta t = \SI{1}{ms}$; input $\omega^* - \hat{\omega}$ in rad/s $\rightarrow$ output duty ($\pm0.5$).
+\item \textbf{Position PID} --- \SI{100}{Hz} (every 10th tick), $\Delta t = \SI{10}{ms}$; input $\theta^* - \theta$ in rad $\rightarrow$ output $\omega^*$ ($\pm\SI{0.9}{rad/s}$).
+\end{itemize}
+
+\textbf{Execution and mode handling.} Both loops run inside the TIM10 interrupt, so the sample period is fixed by hardware. The position loop runs once every \texttt{POS\_LOOP\_DIV} = 10 ticks and its output $\omega^*$ is held for the nine ticks between updates, while the velocity loop runs on every tick. The feed-forward term is added outside the PID, $u = K_{ff}\,\omega^* + \mathrm{PID}(\omega^*, \hat{\omega})$, and the sum is clamped again by \texttt{Motor\_SetDuty()}. When a motor's mode changes, both PID states and the velocity reference are cleared, so a new command never inherits an old integral. In duty mode the PID is bypassed; in stop mode (also entered when the \SI{200}{ms} command watchdog expires) the motor coasts.
+
+\textbf{Why only $K_p$ is used now.} The velocity estimate has a resolution of one encoder count per \SI{1}{ms} tick, which is $\Delta\theta / T = \SI{1.41e-4}{} / 10^{-3} = \SI{0.14}{rad/s}$. A derivative term would amplify this quantisation noise, so $K_d = 0$, and the low-pass velocity filter is kept in the loop. With $K_i = 0$ a small steady-state speed error is expected under load; $K_i$ and $K_{ff}$ are the next parameters to tune on the robot, using the same anti-windup logic.
+
+\subsubsection{Hard PWM Limit}
+\label{sec:pwm-limit}
+
+The TB6612FNG motor supply is taken directly from the battery (no motor buck converter), while the N20 motors are rated at \SI{6}{V}. With the 3S pack (\SI{12.6}{V} full) a 50\,\% duty gives about \SI{6.3}{V}, close to the rating. The limit is enforced in three places so that no single software error can apply full battery voltage:
+
+\begin{enumerate}[topsep=2pt,itemsep=2pt,parsep=0pt,leftmargin=1.5em]
+\item \textbf{Compile time:} \texttt{PWM\_HARD\_MAX\_PERMILLE = 500}; the build fails with \texttt{\#error} if it is set above 500.
+\item \textbf{Duty value:} \texttt{Motor\_SetDuty()} clamps the requested duty to $\pm d_\text{max} = \pm0.5$, and the PID output limits are the same, so there is no integral windup against the limit.
+\item \textbf{Timer register:} the compare value is clamped again to $\text{CCR}_\text{max} = (\text{ARR}+1)\times500/1000 = 2100$ before it is written to TIM3.
+\end{enumerate}
+
+\subsubsection{Interrupts, Telemetry and Watchdog}
+
+The control tick (TIM10) has NVIC priority 1 and the USART2/DMA interrupts priority 2, so the control loop always pre-empts frame parsing. USART2 receives into a 256-byte circular DMA buffer with the receive-to-idle callback; a valid command is copied inside a short critical section. NaN/Inf targets and unknown modes are replaced by stop. Telemetry (\texttt{MSG\_STATE}) is sent every \SI{20}{ms} by DMA on USART2 and, when a PC is connected, on USB CDC. If no valid command arrives for \SI{200}{ms}, all motors coast and the watchdog flag is set; the LED blinks every \SI{250}{ms} instead of \SI{500}{ms}.
+
+% ----------------------------------------------------------------
+\subsection{ESP32-C3 Firmware}
+
+The ESP-IDF project uses the micro-ROS component for ESP-IDF (Humble branch) with the XRCE-DDS middleware over Wi-Fi/UDP. The Wi-Fi network and the agent's IP address and port are set in \texttt{menuconfig}; the network credentials are kept out of the repository.
+
+\begin{table}[H]
+\centering\small
+\caption{ESP32-C3 source files and FreeRTOS tasks.}
+\label{tab:esp-files}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{5cm} >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{File / task} & \textbf{Purpose} \\
+\midrule
+\texttt{robot\_config.h} & Per-module settings: namespace, topic names, UART pins, timing, wheel radius and separation, pan/tilt gains and limits \\
+\texttt{main.c} & micro-ROS entities, subscription callbacks, \SI{20}{Hz} feedback timer, agent connection state machine \\
+\texttt{robot\_logic.c} & Stores the latest commands and builds the 4-motor STM32 command (mode + target), including the \texttt{cmd\_vel} timeout \\
+\texttt{kinematics.c} & Differential-drive and pan/tilt inverse and forward kinematics \\
+\texttt{stm32\_link.c} & UART driver and the RX/TX tasks \\
+\texttt{protocol.c} & Frame builder and parser with CRC-16 (same file as on the STM32) \\
+\texttt{uros\_task} (prio 5, 16000\,B) & micro-ROS executor (2 subscriptions + 1 timer), agent ping and reconnection \\
+\texttt{stm32\_tx} (prio 6, 3072\,B) & Sends the latest \texttt{MSG\_CMD} every \SI{20}{ms} \\
+\texttt{stm32\_rx} (prio 6, 3072\,B) & Reads the UART, parses frames, stores the latest \texttt{MSG\_STATE} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Kinematics}
+
+With wheel radius $r = \SI{50}{mm}$ and wheel separation $L = \SI{99.9}{mm}$, the wheel targets are
+\begin{equation}
+\omega_L = \frac{s\,(v - \omega L/2)}{r}, \qquad \omega_R = \frac{s\,(v + \omega L/2)}{r}, \qquad s = -1,
+\end{equation}
+where $s$ corrects the installed wheel direction, and the feedback uses $v = \frac{r}{2}(\omega_R + \omega_L)$, $\omega = \frac{r}{L}(\omega_R - \omega_L)$. For the pan/tilt face, with $q_{iL}$, $q_{iR}$ the angles of the two inner spur gears,
+\begin{equation}
+q_{iL} = \frac{\theta_\text{tilt}}{K_t} + \frac{\theta_\text{pan}}{K_p}, \qquad
+q_{iR} = \frac{\theta_\text{tilt}}{K_t} - \frac{\theta_\text{pan}}{K_p}, \qquad K_t = 1,\ K_p = \frac{48}{46},
+\end{equation}
+after clamping $\theta_\text{pan}$, $\theta_\text{tilt}$ to $\pm\SI{0.5}{rad}$. Turning both inner spurs the same way tilts the face; turning them in opposite directions spins the crown gear (pan).
+
+\subsubsection{Agent Connection Handling}
+
+ROS entities exist only while the agent answers. The task cycles \textsc{waiting} $\rightarrow$ \textsc{available} $\rightarrow$ \textsc{connected} $\rightarrow$ \textsc{disconnected}: it pings the agent every \SI{1}{s} while waiting, creates all entities when the ping succeeds, and destroys them (without waiting for the agent) after 3 failed pings of \SI{100}{ms}. While waiting it keeps applying the \texttt{cmd\_vel} timeout, so the wheels are commanded to \SI{0}{rad/s} instead of repeating the last command.
+
+% ----------------------------------------------------------------
+\subsection{ESP32--STM32 Link Protocol}
+\label{sec:link-protocol}
+
+\begin{table}[H]
+\centering\small
+\caption{Frame format (little-endian, IEEE-754 floats). CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF) over TYPE, LEN and PAYLOAD.}
+\label{tab:frame}
+\begin{tabular}{@{}ccccccc@{}}
+\toprule
+\texttt{0xAA} & \texttt{0x55} & TYPE & LEN & PAYLOAD & CRC\_lo & CRC\_hi \\
+\midrule
+1\,B & 1\,B & 1\,B & 1\,B & 0--48\,B & 1\,B & 1\,B \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Message types. Motor index order: [0] M1\_iL, [1] M2\_iR, [2] M3\_L, [3] M4\_R.}
+\label{tab:msgs}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.2cm} >{\raggedright\arraybackslash}p{3cm} c >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Message} & \textbf{Direction} & \textbf{Payload} & \textbf{Content} \\
+\midrule
+\texttt{MSG\_CMD} (0x01) & ESP32 $\rightarrow$ STM32 & 20\,B & \texttt{uint8 mode[4]}, \texttt{float target[4]}; modes 0 stop, 1 velocity [rad/s], 2 position [rad], 3 duty \\
+\texttt{MSG\_ZERO} (0x04) & ESP32 $\rightarrow$ STM32 & 1\,B & bit mask: zero the position of the selected motors \\
+\texttt{MSG\_STATE} (0x81) & STM32 $\rightarrow$ ESP32 & 37\,B & \texttt{uint32 stamp\_ms}, \texttt{float pos[4]}, \texttt{float vel[4]}, \texttt{uint8 flags} (bit 0 = watchdog) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+At 115200 baud the 26-byte command and 43-byte state frames at \SI{50}{Hz} use about 11\,\% and 19\,\% of the link, which leaves room for EP-Face messages in Phase B.
+
+% ----------------------------------------------------------------
+\subsection{Safety and Fault Handling}
+
+\begin{table}[H]
+\centering\small
+\caption{Fault handling at each level.}
+\label{tab:faults}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.4cm} >{\raggedright\arraybackslash}p{4.4cm} >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Fault} & \textbf{Detected by} & \textbf{Reaction} \\
+\midrule
+PC stops publishing \texttt{cmd\_vel} & ESP32, \SI{500}{ms} timeout & wheels commanded to \SI{0}{rad/s} \\
+micro-ROS agent lost & ESP32, 3 failed pings & entities destroyed, reconnect loop \\
+ESP32 stops sending & STM32, \SI{200}{ms} watchdog & all motors coast, flag in \texttt{MSG\_STATE} \\
+Corrupted or partial frame & CRC-16, length check & frame dropped \\
+NaN/Inf or unknown mode & ESP32 and STM32 & command ignored / motor stopped \\
+Pan/tilt command out of range & ESP32 IK & clamped to $\pm\SI{0.5}{rad}$ \\
+Duty above 50\,\% requested & STM32 (compile time, duty clamp, CCR clamp) & limited to 50\,\% \\
+Stale STM32 feedback ($>$\SI{500}{ms}) & ESP32 & feedback topics not published \\
+Power-up & both & all motors stopped; TB6612 in standby until set up \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ----------------------------------------------------------------
+\subsection{Bring-up and Testing}
+
+The system is brought up one level at a time so that each fault can be traced to one part:
+
+\begin{enumerate}[topsep=2pt,itemsep=2pt,parsep=0pt,leftmargin=1.5em]
+\item \textbf{Board functional test.} \texttt{STM32F401\_FuncTest} and \texttt{ESP32C3\_FuncTest} check the clock, the \SI{1}{kHz} tick, all driver pins, PWM, encoders, USB, the STM32--ESP32 UART link and the ESP32-C3 Wi-Fi before the application firmware is flashed.
+\item \textbf{STM32 alone over USB-C.} \texttt{test\_stm32.py} sends the same frames as the ESP32 over the USB virtual COM port (modes \texttt{monitor}, \texttt{duty}, \texttt{vel}, \texttt{pos}, \texttt{zero}) and was used to calibrate the signs.
+\item \textbf{ESP32 $\rightarrow$ STM32 link.} Each motor index is run in turn to confirm the UART wiring and that index $i$ moves the same physical motor on both sides.
+\item \textbf{Full chain through micro-ROS.} With the agent on the PC, Twist commands from teleoperation and then from \texttt{algo\_node} drive the modules.
+\end{enumerate}
+
+\textbf{Results.} The wheels are driven not only by teleoperation but by the team's assembly controller (\texttt{algo\_node}) on the real modules, with poses from the overhead camera fused with \texttt{esp32/vel\_state}. Four modules were run together, each with its own namespace, and were controlled by \texttt{algo\_node} through the assembly (Figure~\ref{fig:full-chain}). Pan/tilt is implemented in the firmware but not used in Phase A, which uses differential drive only.
+
+\textbf{Teleoperation video} (PC $\rightarrow$ module over micro-ROS): \url{https://drive.google.com/file/d/1tHmvNSHuG8BPgNlsanB781ZCGBjsgjm0/view?usp=sharing}
+
+\begin{figure}[!htbp]
+	\centering
+	\begin{subfigure}[b]{\textwidth}
+		\centering
+		\includegraphics[width=0.85\linewidth]{../image/four_modules_f401_c3.jpg}
+		\caption{Four modules running the F401 + ESP32-C3 firmware.}
+	\end{subfigure}
+	\par\vspace{6pt}
+	\begin{subfigure}[b]{0.4\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/assembled_T_shape.jpg}
+		\caption{T shape.}
+	\end{subfigure}
+	\hspace{0.05\textwidth}
+	\begin{subfigure}[b]{0.4\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/assembled_2x2_square.jpg}
+		\caption{$2\times2$ square.}
+	\end{subfigure}
+	\caption{Full-chain test: the four modules driven by \texttt{algo\_node} through micro-ROS, and two target shapes they assembled (top view, AprilTags on top).}
+	\label{fig:full-chain}
+\end{figure}
+
+\clearpage
+% ================================================================
+\section{EP Magnet: Preparation for Phase B}
+\label{sec:phase-b-magnet}
+% ================================================================
+
+EPM docking is planned for Phase B. The work in this period is preparation: design calculation, FEMM simulation, and fabrication of the parts. The connector follows the EP-Face of SMORES-EP \cite{tosun2016}: each EP unit is an AlNiCo~5 rod (low coercivity, switchable) and an NdFeB N52 rod (high coercivity, fixed) side by side between two low-carbon steel pole pieces, wound with a coil. A short current pulse reverses the AlNiCo; when both magnets point the same way the flux leaves through the steel feet and closes through the other module (ON, hold), and when they are opposed the flux loops inside the EP (OFF, release). No power is needed to hold either state.
+
+\begin{figure}[!htbp]
+	\centering
+	\begin{subfigure}[b]{0.42\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/ep_model_on.jpg}
+		\caption{ON: magnets aligned.}
+	\end{subfigure}
+	\hspace{0.04\textwidth}
+	\begin{subfigure}[b]{0.42\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/ep_model_off.jpg}
+		\caption{OFF: AlNiCo reversed.}
+	\end{subfigure}
+	\caption{Fusion~360 model of one EP magnet (coil hidden): NdFeB N52 and AlNiCo~5 rods, $\varnothing5\times15$\,mm, between two steel pole pieces.}
+	\label{fig:ep-model}
+\end{figure}
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\textwidth]{../image/ep_flux_circulation.jpg}
+	\caption{Flux circulation (dashed). ON: the two magnets point the same way, so their flux adds; it leaves the N pole foot, crosses into the steel of the other module and returns through the S pole foot, pulling the faces together. OFF: the AlNiCo is reversed, so the NdFeB flux returns through the AlNiCo inside the EP; almost no flux reaches the feet and the faces release.}
+	\label{fig:ep-flux}
+\end{figure}
+
+% ----------------------------------------------------------------
+\subsection{Design Parameters}
+
+The reference design was made for an \SI{80}{mm} module with $\varnothing4.76\times9.53$\,mm magnets. Only $\varnothing5\times15$\,mm rods are available in Thailand, and our module is about \SI{100}{mm}, so every parameter was recalculated. The four EPs sit on a $\varnothing$\SI{50}{mm} ring with the same N--S order, so two identical faces always meet N to S at 0, 90, 180 and \ang{270} (genderless docking).
+
+\begin{table}[H]
+\centering\small
+\caption{EP magnet parameters: reference design and ours.}
+\label{tab:ep-params}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}p{4.4cm} >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Parameter} & \textbf{SMORES-EP EP-Face} & \textbf{Ours} \\
+\midrule
+Magnet rods & $\varnothing4.76\times9.53$\,mm & $\varnothing5\times15$\,mm (NdFeB N52, AlNiCo~5) \\
+Module size & \SI{80}{mm} & \SI{100}{mm} design (about \SI{107}{mm} built) \\
+EP ring on face & $\varnothing$\SI{42}{mm} & $\varnothing$\SI{50}{mm} \\
+Pole piece & -- & body $\varnothing10.6$, foot $\varnothing9.6$ (half-round), \SI{11.8}{mm} tall \\
+Coil & 200 turns, AWG 40 & 210 turns ($6\times35$), SWG 28 \\
+Coil resistance & \SI{2.08}{\ohm} & \SI{1.105}{\ohm} \\
+Pulse current & $\approx$\SI{6}{A} & \SI{9.56}{A} at \SI{12}{V} \\
+Switching pulses & $3\times\SI{3}{ms}$ & $3\times\SI{4}{ms}$ \\
+Holding force per face & \SI{88.4}{N} (measured, average) & $\approx$\SI{109}{N} (FEMM, calibrated) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]
+	\centering
+	\begin{subfigure}[b]{0.3\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/ep_magnet_exploded.jpg}
+		\caption{EP magnet, exploded.}
+	\end{subfigure}
+	\hfill
+	\begin{subfigure}[b]{0.3\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/ep_face_exploded.jpg}
+		\caption{EP-Face, exploded.}
+	\end{subfigure}
+	\hfill
+	\begin{subfigure}[b]{0.3\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/ep_face_assembled.jpg}
+		\caption{EP-Face, assembled.}
+	\end{subfigure}
+	\caption{Fusion~360 model of the EP magnet and docking face: four EPs on a $\varnothing$\SI{50}{mm} ring under a \SI{1}{mm} face skin; only the eight steel feet stand \SI{0.5}{mm} out of the face.}
+	\label{fig:ep-face}
+\end{figure}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.95\textwidth]{../image/ep_genderless_docking.jpg}
+	\caption{Genderless docking. (1) Every face carries the same four EPs, giving eight steel feet; modules dock wheel to wheel. (2) Opening two facing faces like a book shows the contact line acts as a mirror: each N foot of face A meets an S foot of face B. (3) All eight feet attract, and the pattern repeats every \ang{90}, so the faces also dock at 90, 180 and \ang{270}.}
+	\label{fig:ep-genderless}
+\end{figure}
+
+% ----------------------------------------------------------------
+\subsection{Magnetic Circuit and Pole-Piece Sizing}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.55\textwidth]{../image/ep_sizing_parts.jpg}
+	\caption{Parts used in the sizing: (1) the steel foot carries all the magnet flux into the contact, (2) the coil sets the switching field, and the two $\varnothing5\times15$\,mm rods are the flux source.}
+	\label{fig:ep-sizing}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Flux and foot-size calculation.}
+\label{tab:ep-flux}
+\begin{tabular}{@{}clllr@{}}
+\toprule
+\textbf{\#} & \textbf{Quantity} & \textbf{Formula} & \textbf{Substitution} & \textbf{Result} \\
+\midrule
+1 & Rod area & $A_r = \pi d^2/4$ & $\pi\cdot5^2/4$ & \SI{19.63}{mm^2} \\
+2 & Total flux & $\Phi = A_r(B_{r,\text{Nd}} + B_{r,\text{Al}})$ & $19.63\times(1.455+1.265)$ & \SI{53.4}{T.mm^2} \\
+3 & Min.\ foot area & $A_\text{min} = \Phi/B_\text{sat}$ & $53.4/1.5$ & \SI{35.6}{mm^2} \\
+4 & Min.\ foot diameter & $D_\text{min} = \sqrt{8A_\text{min}/\pi}$ & $\sqrt{8\times35.6/\pi}$ & \SI{9.52}{mm} \\
+5 & Chosen foot area & $A = \pi D^2/8$ & $\pi\times9.6^2/8$ & \SI{36.2}{mm^2} \\
+6 & Flux density in foot & $B = \Phi/A$ & $53.4/36.2$ & \SI{1.48}{T} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Why a minimum and a maximum foot size.} The foot must be at least \SI{9.52}{mm}, otherwise the steel saturates ($B > \SI{1.5}{T}$) and the extra flux leaks into the air. Above the minimum, a larger foot spreads the same flux over more area; since $F \propto B^2A = \Phi^2/A$, the force falls (a $\varnothing10$ foot gives about 8\,\% less). The upper bound is also geometric. The foot was therefore set to \SI{9.6}{mm}, just above the minimum.
+
+% ----------------------------------------------------------------
+\subsection{Coil Design}
+
+The coil is wound around both rods, so each turn has a capsule shape whose perimeter grows with every layer:
+\begin{equation}
+P_j = 2d + \pi(d + 2\delta_j), \qquad d = \SI{5}{mm},
+\end{equation}
+where $\delta_j$ is the winding build-up at layer $j$. Each layer of 35 turns fits the \SI{15}{mm} rod length.
+
+\begin{table}[H]
+\centering\small
+\caption{Coil winding table (6 layers $\times$ 35 turns).}
+\label{tab:coil-wind}
+\begin{tabular}{@{}ccrrr@{}}
+\toprule
+\textbf{Layer} & \textbf{Turns} & \textbf{Perimeter $P_j$ (mm)} & \textbf{Length $35P_j$ (mm)} & \textbf{Cumulative (mm)} \\
+\midrule
+1 & 35 & 27.3 & 956.6 & 956.6 \\
+2 & 35 & 30.0 & 1048.3 & 2005.0 \\
+3 & 35 & 32.6 & 1140.0 & 3145.0 \\
+4 & 35 & 35.2 & 1231.7 & 4376.7 \\
+5 & 35 & 37.8 & 1323.4 & 5700.2 \\
+6 & 35 & 40.4 & 1415.1 & 7115.3 \\
+\midrule
+\textbf{Total} & \textbf{210} & & & \textbf{7115.3 ($\approx$\SI{7.12}{m})} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+	\centering
+	\begin{subfigure}[b]{0.42\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/ep_coil_cross_section.jpg}
+		\caption{Cross-section: 6 layers around both rods.}
+	\end{subfigure}
+	\hfill
+	\begin{subfigure}[b]{0.54\textwidth}
+		\centering
+		\includegraphics[width=\linewidth]{../image/ep_coil_wire_length.jpg}
+		\caption{Wire length per layer (bars) and running total.}
+	\end{subfigure}
+	\caption{Coil winding. Each layer adds about \SI{2.6}{mm} to the turn length, so the outer layers use more wire.}
+	\label{fig:ep-coil}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Coil electrical calculation (one EP). $R_\text{ext} = \SI{0.15}{\ohm}$ (wiring + switch); $A_w = \SI{0.111}{mm^2}$ (SWG 28 copper area).}
+\label{tab:coil-elec}
+\begin{tabular}{@{}clllr@{}}
+\toprule
+\textbf{\#} & \textbf{Quantity} & \textbf{Formula} & \textbf{Substitution} & \textbf{Result} \\
+\midrule
+7 & Resistance & $R = \rho L/A_w$ & $1.724\text{e-}8\times7.115/0.111\text{e-}6$ & \SI{1.105}{\ohm} \\
+8 & Pulse current (\SI{12}{V}) & $I = V/(R+R_\text{ext})$ & $12/(1.105+0.15)$ & \SI{9.56}{A} \\
+9 & Coil field (ideal) & $H = NI/\ell$ & $210\times9.56/0.015$ & \SI{134}{kA/m} \\
+10 & Energy per EP & $E = VItn$ & $12\times9.56\times0.004\times3$ & \SI{1.38}{J} \\
+11 & Energy per face & $4E$ & $4\times1.38$ & $\approx$\SI{5.5}{J} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ----------------------------------------------------------------
+\subsection{Holding-Force Estimate}
+
+The ideal pull of one foot is $F = B^2A/2\mu_0 = 1.48^2\times36.2\times10^{-6}/(8\pi\times10^{-7}) = \SI{31.5}{N}$, or about \SI{252}{N} for the eight feet of a face --- an upper bound assuming perfect contact with no gap. PR3 scaled the measured force of the reference design instead, giving $\approx$\SI{97}{N} per face (ratio 1.078). The FEMM study below, calibrated the same way, gives a ratio of 1.23 and $\approx$\SI{109}{N} per face. We now use $\approx$\SI{109}{N} as the estimate and keep \SI{97}{N} as a conservative value.
+
+% ----------------------------------------------------------------
+\subsection{FEMM Simulation}
+
+\subsubsection{Method}
+
+The hand calculations were checked with FEMM \cite{femm}, a 2D finite-element magnetostatic solver. One EP was modelled as a planar cut along the rod axis, with an equivalent depth chosen to keep the true cross-section areas (equivalent-area model). Materials: NdFeB N52 and AlNiCo~5 as permanent magnets, 1018 steel $B$--$H$ curve as a stand-in for SS400, copper coil of 210 turns. Docking was modelled by mirroring the EP across the contact (gap \SI{0.02}{mm}) or by a \SI{3}{mm} steel plate. Because a 2D model does not capture 3D leakage, it over-predicts force; the same model was run for SMORES-EP and compared with its measured force:
+\begin{equation}
+k = \frac{F_\text{measured}}{F_\text{model}} = \frac{88.4}{190.0} = 0.465 \qquad (\text{maximum measured: } 115/190 = 0.605),
+\end{equation}
+and every force of our design was multiplied by the same $k$.
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=0.9\textwidth]{../image/femm_calibration.jpg}
+	\caption{Calibration of the 2D model. The model over-predicts the SMORES-EP force by about $2\times$ (\SI{190}{N} vs \SI{88.4}{N} measured); applying the same factor to our design turns \SI{234}{N} into about \SI{109}{N} per face (109--\SI{142}{N} for average-to-maximum calibration), above the \SI{97}{N} hand estimate.}
+	\label{fig:femm-cal}
+\end{figure}
+
+\subsubsection{ON and OFF Flux Paths}
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\textwidth]{../image/femm_flux_paths.jpg}
+	\caption{FEMM flux density $|B|$ and flux lines. Left: ON, docked face to face; one flux loop runs through both modules. Middle: OFF, docked; the flux loops inside each EP. Right: ON pulse in free air; the NdFeB return flux cancels the coil field in the AlNiCo.}
+	\label{fig:femm-flux}
+\end{figure}
+
+In the ON state the flux crosses the contact and the model gives \SI{58.5}{N} per EP (\SI{233.9}{N} per face) with an average foot flux density of \SI{1.44}{T}, close to the \SI{1.48}{T} hand value. In the OFF state the force falls to \SI{0.28}{N} per EP (\SI{1.13}{N} per face, about 0.5\,\% of ON), so the faces release.
+
+\subsubsection{Holding Force versus Gap}
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\textwidth]{../image/femm_force_vs_gap.jpg}
+	\caption{Left: raw FEMM force per face versus gap for our design (MSRR) and SMORES-EP, face to face and on a \SI{3}{mm} steel plate. Right: our face force after calibration ($\times0.465$ average to $\times0.605$ maximum).}
+	\label{fig:femm-gap}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Holding force per face, face to face.}
+\label{tab:femm-gap}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+\textbf{Gap (mm)} & \textbf{Model (N)} & \textbf{Calibrated $\times0.465$ (N)} & \textbf{Calibrated $\times0.605$ (N)} \\
+\midrule
+0.02 & 233.9 & 108.8 & 141.5 \\
+0.25 & 166.3 & 77.3 & 100.6 \\
+0.50 & 127.8 & 59.4 & 77.3 \\
+1.00 & 80.5 & 37.4 & 48.7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The force drops quickly with a gap, so the steel feet must touch directly: this is why they stand \SI{0.5}{mm} out of the face, and why the contact faces must be flat and clean.
+
+\subsubsection{Switching Field versus Battery Voltage}
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=0.8\textwidth]{../image/femm_switching_field.jpg}
+	\caption{Average field in the AlNiCo during the coil pulse versus battery voltage (positive = towards the target state). Dashed lines: SMORES-EP in the same model at \SI{12}{V} and \SI{14}{V}.}
+	\label{fig:femm-switch}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Field seen by the AlNiCo during a pulse (kA/m), docked to a \SI{3}{mm} steel plate unless stated.}
+\label{tab:femm-switch}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Battery (current)} & \textbf{10.0\,V (7.97\,A)} & \textbf{11.1\,V (8.84\,A)} & \textbf{12.0\,V (9.56\,A)} & \textbf{12.6\,V (10.04\,A)} \\
+\midrule
+ON pulse, docked & 100.3 & 110.8 & 119.4 & 125.1 \\
+OFF pulse, docked & 113.3 & 125.3 & 135.2 & 141.9 \\
+ON pulse, free air & $-4.8$ & 3.2 & 9.9 & 14.4 \\
+SMORES-EP, ON, docked & \multicolumn{2}{c}{110.8 at \SI{12}{V}} & \multicolumn{2}{c}{128.8 at \SI{14}{V}} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Docked at \SI{12}{V}, the ON pulse gives \SI{119}{kA/m}, above the \SI{111}{kA/m} that SMORES-EP reaches; at \SI{11.1}{V} it still matches SMORES-EP. In free air the ON pulse is almost cancelled. The OFF pulse works in both cases. This gives two firmware rules for Phase B: switch only when the battery is at least \SI{11}{V}, and fire the ON pulse only after the faces touch.
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\textwidth]{../image/femm_summary.jpg}
+	\caption{FEMM results at a glance. Left: the face holds about \SI{109}{N} when ON and about \SI{0.5}{N} when OFF. Right: at \SI{12}{V} the ON pulse gives \SI{119}{kA/m} when docked (above the SMORES-EP level) but only \SI{10}{kA/m} in free air.}
+	\label{fig:femm-summary}
+\end{figure}
+
+\subsubsection{Coil Inductance}
+
+From the change of flux linkage for a \SI{1}{A} step, $L \approx \SI{0.22}{mH}$ in free air and $\approx\SI{0.33}{mH}$ docked. With $R + R_\text{ext} = \SI{1.255}{\ohm}$ the time constant is $\tau = L/R \approx \SI{0.26}{ms}$, so the current settles within $5\tau \approx \SI{1.3}{ms}$, well inside the \SI{4}{ms} pulse.
+
+\subsubsection{Sensitivity Checks}
+
+\begin{table}[H]
+\centering\small
+\caption{Sensitivity runs (ON, face to face, gap \SI{0.02}{mm}, raw model values).}
+\label{tab:femm-sens}
+\begin{tabular}{@{}lccl@{}}
+\toprule
+\textbf{Variant} & \textbf{Force / face (N)} & \textbf{Foot $B_\text{avg}$ (T)} & \textbf{Comment} \\
+\midrule
+Baseline (foot $\varnothing9.6$) & 233.9 & 1.44 & \\
+Foot $\varnothing9.0$ & 260.0 & 1.62 & saturated, not robust \\
+Foot $\varnothing10.0$ & 217.4 & 1.33 & 7\,\% less force \\
+Steel $B$ curve $\times0.92$ & 231.4 & 1.43 & robust to a weaker steel \\
+Rods swapped & 233.9 & 1.44 & no effect \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=0.9\textwidth]{../image/femm_sensitivity.jpg}
+	\caption{Sensitivity of the force (calibrated) and of the foot flux density. A $\varnothing9.0$ foot gives slightly more force but saturates the steel (\SI{1.62}{T}); a $\varnothing10$ foot loses about 7\,\%. The $\varnothing9.6$ design stays just below the \SI{1.5}{T} limit.}
+	\label{fig:femm-sens}
+\end{figure}
+
+\subsubsection{Agreement with the Hand Calculation}
+
+\begin{table}[H]
+\centering\small
+\caption{Hand calculation versus FEMM.}
+\label{tab:femm-vs-hand}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.2cm} >{\raggedright\arraybackslash}p{3cm} >{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Quantity} & \textbf{Hand calculation} & \textbf{FEMM} & \textbf{Agreement} \\
+\midrule
+Foot flux density & \SI{1.48}{T} & \SI{1.44}{T} & within 3\,\% \\
+Minimum foot size & $\varnothing$\SI{9.52}{mm} & $\varnothing9.0$ saturates & consistent \\
+Force per face & \SI{97}{N} (PR3) & $\approx$\SI{109}{N} & hand value conservative \\
+Switching field vs SMORES-EP & $134/121 = 1.11\times$ & $119/111 = 1.07\times$ & consistent \\
+Minimum battery voltage & \SI{11}{V} & \SI{11.1}{V} matches SMORES & consistent \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Limitations.} The model is 2D (equivalent area), the AlNiCo is linear ($\mu_r = 3$, no hysteresis), and 1018 steel stands in for SS400. The calibration against the SMORES-EP measurement corrects the force level, but all values remain estimates until the first pull test.
+
+% ----------------------------------------------------------------
+\subsection{Load Check for Connected Modules}
+
+When modules stick out sideways from a supported module (cantilever), the load tries to peel the face open about its lowest foot. With the four EPs at distances $0$, $r$, $r$ and $2r$ from that hinge, each pulling $F/4$, the face resists
+\begin{equation}
+M_\text{mag} = \frac{F}{4}(0 + r + r + 2r) = F\,r = 109 \times 0.025 = \SI{2.73}{N.m}.
+\end{equation}
+The load moment of $n$ modules of weight $W$ and pitch $\ell$ is $M_n = W\ell\,n^2/2$. Each motor gives about \SI{1}{N.m} after its gears; the two inner motors together drive the 46T crown gear, giving about $2\times1\times46/48 = \SI{1.92}{N.m}$ at the tilt joint.
+
+\begin{table}[H]
+\centering\small
+\caption{Safety factors for modules held out sideways ($W = \SI{5.89}{N}$ for a \SI{0.6}{kg} module, $\ell = \SI{0.107}{m}$).}
+\label{tab:ep-load}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+\textbf{Modules out} & \textbf{$M_n$ (N$\cdot$m)} & \textbf{SF magnet ($2.73/M_n$)} & \textbf{SF tilt motors ($1.92/M_n$)} \\
+\midrule
+1 & 0.32 & 8.7 & 6.1 \\
+2 & 1.26 & 2.2 & 1.5 \\
+3 & 2.83 & 0.96 & 0.68 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=0.75\textwidth]{../image/ep_load_safety_factor.jpg}
+	\caption{Safety factor against the number of modules held out sideways. Two modules pass for both the magnet (2.2) and the tilt motors (1.5); three fail.}
+	\label{fig:ep-load}
+\end{figure}
+
+Two modules can be held out; three cannot. The tilt motors are the limit, and the magnet is about 1.4 times stronger than the motors, so the motors cannot peel a face open on their own. Hanging straight down, one face could carry about $109/5.89 \approx 18$ modules.
+
+% ----------------------------------------------------------------
+\subsection{Fabrication and Procurement}
+
+\textbf{Pole pieces.} External machine shops and wire-cut services would not take parts this small, so the pole pieces were machined in-house from $\varnothing$\SI{12}{mm} SS400 rod using the milling and cutting machines at the Hans Building (body $\varnothing10.6$, half-round foot $\varnothing9.6$, \SI{11.8}{mm} tall). The foot is the critical dimension: the \SI{9.6}{mm} design is only \SI{0.08}{mm} above the \SI{9.52}{mm} saturation limit. Four pole pieces (two EPs) have been machined so far; twenty more will be made so docking can be tested with EP-Faces on both sides of a wheel.
+
+\textbf{Materials.} All materials for the first EP magnets have been purchased (Table~\ref{tab:ep-materials}).
+
+\begin{table}[H]
+\centering\small
+\caption{EP magnet material status.}
+\label{tab:ep-materials}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{4.2cm}@{}}
+\toprule
+\textbf{Part} & \textbf{Specification} & \textbf{Status} \\
+\midrule
+AlNiCo~5 rod & $\varnothing5\times15$\,mm & Purchased \\
+NdFeB N52 rod & $\varnothing5\times15$\,mm, Ni-Cu-Ni & Purchased \\
+Magnet wire & SWG 28, double-coated, \SI{220}{\celsius}, \SI{98.4}{m} & Purchased (8 EPs need $\approx$\SI{57}{m}) \\
+Pole pieces & SS400, machined from $\varnothing$\SI{12}{mm} rod & 4 machined, 20 more planned \\
+Kapton tape, CA glue gel & \SI{15}{mm} tape; high-viscosity gel & Purchased \\
+Coil driver & BTS7960-type driver (\SI{43}{A}) and \SI{15}{A} MOSFETs & In hand \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ----------------------------------------------------------------
+\subsection{Firmware Requirements for Phase B}
+
+\begin{itemize}
+\item Three pulses of \SI{4}{ms} per EP, one EP at a time (keeps the battery current within its burst rating).
+\item Switch only when the battery is at least \SI{11}{V}.
+\item Fire the ON pulse only after the faces touch; the OFF pulse may be fired at any time.
+\item Add an EP command message to the ESP32--STM32 protocol; the link has spare capacity.
+\end{itemize}
+
+% ----------------------------------------------------------------
+\subsection{Next Steps}
+
+\begin{enumerate}
+\item Wind the coils (210 turns, $6\times35$) and check each resistance against \SI{1.105}{\ohm}.
+\item Assemble the first EP magnets and one EP-Face.
+\item Run the first switching and pull tests (force versus gap and versus battery voltage) and compare with the FEMM tables.
+\item Weigh a complete module and update the load check.
+\end{enumerate}
+
+\clearpage
+\begin{thebibliography}{99}
+
+\bibitem{tosun2016}
+Tosun, T., Davey, J., Liu, C., \& Yim, M. (2016). Design and characterization
+of the EP-Face connector. In \textit{IEEE/RSJ International Conference on
+Intelligent Robots and Systems (IROS)} (pp.\ 45--51).
+
+\bibitem{liu2023}
+Liu, C., Lin, Q., Kim, H., \& Yim, M. (2023). SMORES-EP, a modular robot with
+parallel self-assembly. \textit{Autonomous Robots}, 47, 211--228.
+doi:10.1007/s10514-022-10078-1.
+
+\bibitem{liu2017}
+Liu, C., \& Yim, M. (2019). Configuration recognition with distributed
+information for modular robots. In \textit{Robotics Research (ISRR 2017)},
+Springer Proceedings in Advanced Robotics, vol.\ 10 (pp.\ 967--983).
+
+\bibitem{mirtich1996}
+Mirtich, B. (1996). Fast and accurate computation of polyhedral mass properties.
+\textit{Journal of Graphics Tools}, 1(2), 31--50.
+
+\bibitem{wolfe2010}
+Wolfe, K.\ C., Kutzer, M.\ D.\ M., Armand, M., \& Chirikjian, G.\ S. (2010).
+Trajectory generation and steering optimization for self-assembly of a modular
+robotic system. In \textit{IEEE International Conference on Robotics and
+Automation (ICRA)}.
+
+\bibitem{binder2019}
+Binder, B., Beck, F., K\"onig, F., \& Bader, M. (2019). Multi robot route
+planning (MRRP): Extended spatial-temporal prioritized planning. In
+\textit{IEEE/RSJ International Conference on Intelligent Robots and Systems
+(IROS)} (pp.\ 4133--4139).
+
+\bibitem{binder2017}
+Binder, B. (2017). \textit{Spatio-temporal prioritized planning}. Master's
+thesis, TU Wien.
+
+\bibitem{kuhn1955}
+Kuhn, H.\ W. (1955). The Hungarian method for the assignment problem.
+\textit{Naval Research Logistics Quarterly}, 2(1--2), 83--97.
+
+\bibitem{munkres1957}
+Munkres, J. (1957). Algorithms for the assignment and transportation problems.
+\textit{Journal of the SIAM}, 5(1), 32--38.
+
+\bibitem{femm}
+Meeker, D. \textit{Finite Element Method Magnetics (FEMM)}, version 4.2.
+\url{https://www.femm.info}
+
+\bibitem{microros}
+micro-ROS project. \textit{micro-ROS: ROS~2 for microcontrollers}.
+\url{https://micro.ros.org}
+
+\end{thebibliography}
+
+\end{document}

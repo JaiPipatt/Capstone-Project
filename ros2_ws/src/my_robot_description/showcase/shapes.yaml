@@ -1,0 +1,89 @@
+# Showcase shapes for make_scenes.py. Units: metres and degrees.
+#
+# A module is either placed:
+#   pose: [x, y, z, roll, pitch, yaw]   base_link pose in the world
+#   ground: 0.0                         optional: slide the whole group (this module and
+#                                       everything docked to it) up/down so its lowest
+#                                       point sits at this height
+# or docked to one placed earlier:
+#   dock: [parent, parent_face, my_face]  faces: T (front/pan face), B, L, R
+#   twist: 0                              roll about the connection axis
+# and each module may set its joints:
+#   tilt: 0      tilt body, + lifts the front (T face) up
+#   pan: 0       pan face rotation
+#
+# props: box {size, pose}, cylinder {radius, length, pose}, or
+#        rubble {center, radius, count, size: [min, max], seed} (random boxes).
+#        color: [r, g, b] (0..1), frame: false to leave it out of the auto camera framing.
+# auto_views: false   skip the automatic views (use only `cameras`)
+# cameras: optional extra/override views {name: {eye: [x,y,z], target: [x,y,z], hfov}}.
+#          Auto views (always made unless overridden by name): hero, side, high, back.
+
+shapes:
+
+  # Car-4 base + 2-module arm poking its head into a hole under rubble
+  - name: scout_arm
+    modules:
+      - {name: c0, pose: [0, 0, 0, 0, 0, 0], ground: 0.0, tilt: 25}
+      - {name: c1, dock: [c0, B, T]}
+      - {name: c2, dock: [c0, R, L]}
+      - {name: c3, dock: [c1, R, L]}
+      - {name: a1, dock: [c0, T, B], tilt: -10}
+      - {name: a2, dock: [a1, T, B], tilt: -15}
+    props:
+      - {type: box, size: [0.18, 0.05, 0.2], pose: [0.27, 0.1, 0.1, 0, 0, 4]}       # cavity side
+      - {type: box, size: [0.18, 0.05, 0.2], pose: [0.27, -0.1, 0.1, 0, 0, -3]}     # cavity side
+      - {type: box, size: [0.06, 0.26, 0.2], pose: [0.39, 0, 0.1, 0, 0, 0]}         # cavity back
+      - {type: box, size: [0.26, 0.34, 0.03], pose: [0.28, 0, 0.215, 3, -4, 2]}     # slab roof
+      - {type: rubble, center: [0.3, 0.24], radius: 0.13, count: 10, size: [0.04, 0.1], seed: 3}
+      - {type: rubble, center: [0.3, -0.26], radius: 0.13, count: 10, size: [0.04, 0.1], seed: 5}
+      - {type: rubble, center: [0.3, 0], z: 0.23, radius: 0.1, count: 6, size: [0.03, 0.07], seed: 9}
+
+  # Tower rising behind a wall, top module looking over it
+  - name: periscope
+    modules:
+      - {name: p0, pose: [0, 0, 0, 0, 0, 0], ground: 0.0, tilt: 90}
+      - {name: p1, dock: [p0, T, B], pan: 0}
+      - {name: p2, dock: [p1, T, B], pan: 0}
+      - {name: p3, dock: [p2, T, B], tilt: -90}
+    props:
+      - {type: box, size: [0.06, 0.5, 0.32], pose: [0.16, 0, 0.16, 0, 0, 0], color: [0.62, 0.58, 0.52]}
+
+  # Snake spans a gap; another module drives across on top
+  - name: living_bridge
+    modules:
+      - {name: s0, pose: [0, 0, 0, 0, 0, 0], ground: 0.15}
+      - {name: s1, dock: [s0, T, B]}
+      - {name: s2, dock: [s1, T, B]}
+      - {name: s3, dock: [s2, T, B]}
+      - {name: rider, pose: [0.16, 0, 0, 0, 0, 0], ground: 0.25}
+    props:
+      - {type: box, size: [0.45, 0.4, 0.15], pose: [-0.175, 0, 0.075, 0, 0, 0], color: [0.6, 0.57, 0.52]}
+      - {type: box, size: [0.45, 0.4, 0.15], pose: [0.495, 0, 0.075, 0, 0, 0], color: [0.6, 0.57, 0.52]}
+
+  # Body + 4 legs stepping over rubble
+  - name: walker
+    modules:
+      - {name: body, pose: [0, 0, 0, 0, 0, 0], ground: 0.0}
+      - {name: leg_l, dock: [body, L, T], tilt: -135}
+      - {name: leg_r, dock: [body, R, T], tilt: -135}
+      - {name: leg_f, dock: [body, T, T], tilt: -110}
+      - {name: leg_b, dock: [body, B, T], tilt: -135}
+    props:
+      - {type: rubble, center: [0.3, 0.05, 0], radius: 0.2, count: 14, size: [0.03, 0.07], seed: 7}
+
+  # Y shape pushing against the walls of a vertical shaft
+  - name: pipe_climber
+    modules:
+      - {name: hub, pose: [0, 0, 0.35, 0, -90, 0]}
+      - {name: arm_l, dock: [hub, L, T], tilt: 45, twist: 90}
+      - {name: arm_r, dock: [hub, R, T], tilt: 45, twist: -90}
+    props:
+      - {type: box, size: [0.3, 0.03, 0.65], pose: [-0.05, 0.195, 0.325, 0, 0, 0], color: [0.55, 0.55, 0.57]}
+      - {type: box, size: [0.3, 0.03, 0.65], pose: [-0.05, -0.195, 0.325, 0, 0, 0], color: [0.55, 0.55, 0.57]}
+    auto_views: false   # the shaft walls block side views; look in through the open ends
+    cameras:
+      hero: {eye: [0.75, -0.12, 0.5], target: [-0.05, 0, 0.34]}
+      low:  {eye: [0.6, 0.1, 0.12], target: [-0.05, 0, 0.36]}
+      top:  {eye: [0.15, -0.05, 0.95], target: [-0.05, 0, 0.34]}
+      back: {eye: [-0.8, 0.15, 0.45], target: [-0.05, 0, 0.34]}

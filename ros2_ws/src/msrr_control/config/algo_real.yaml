@@ -33,6 +33,11 @@ algo_node:
     max_replans: 3                  # per module, then it is marked failed
     offtrack_distance: 0.03         # m sideways off the route (wheel slip) -> replan; 0 = off
     max_offtrack_replans: 10        # per module, then it is marked failed
+    collision_distance: 0.12        # m centre-to-centre in front = hit -> back off, replan; 0 = off
+    collision_cone: 0.785           # rad either side of the driving direction (45 deg)
+    backoff_time: 1.0               # s driven away after a hit (~5 cm at max_linear)
+    max_backoff_flips: 2            # hit again while backing off -> reverse direction, this often
+    max_collision_replans: 5        # per module, then it is marked failed
     reanchor_distance: 0.02         # m the assembled structure may move mid-round before
     reanchor_angle: 0.1             # rad  goals and routes are redone; 0 = off
     reanchor_window: 1.0            # s, move judged on the median over this window; 0 = off
@@ -52,56 +57,56 @@ algo_node:
     # connections: ['1,R,0,R', '2,T,0,L', '3,B,0,B']
 
     # square 
-    connections: ['1,R,0,L', '2,T,0,B', '3,T,1,B']
-# 1. Straight (train, all facing forward)
-# [0>][1>][2>][3>]
-# connections: ['1,B,0,T', '2,B,1,T', '3,B,2,T']
+    # connections: ['1,R,0,L', '2,T,0,B', '3,T,1,B']
+    # 1. Straight (train, all facing forward)
+    # [0>][1>][2>][3>]
+    # connections: ['1,B,0,T', '2,B,1,T', '3,B,2,T']
 
-# 2. Straight (wide row, side by side)
-# [3>]
-# [2>]
-# [1>]
-# [0>]
-# connections: ['1,R,0,L', '2,R,1,L', '3,R,2,L']
+    # 2. Straight (wide row, side by side)
+    # [3>]
+    # [2>]
+    # [1>]
+    # [0>]
+    # connections: ['1,R,0,L', '2,R,1,L', '3,R,2,L']
 
-# 3. Car / 2×2 block, all facing forward
-# [2>][3>]
-# [0>][1>]
-# connections: ['1,B,0,T', '2,R,0,L', '3,B,2,T']
+    # 3. Car / 2×2 block, all facing forward
+    # [2>][3>]
+    # [0>][1>]
+    connections: ['1,B,0,T', '2,R,0,L', '3,B,2,T']
 
-# 4. 2×2 block (pinwheel)
-# [2<][1^]
-# [3v][0>]
-# connections: ['1,B,0,L', '2,B,1,L', '3,B,2,L']
+    # 4. 2×2 block (pinwheel)
+    # [2<][1^]
+    # [3v][0>]
+    # connections: ['1,B,0,L', '2,B,1,L', '3,B,2,L']
 
-# 5. L
-# [3>]
-# [0>][1>][2>]
-# connections: ['1,B,0,T', '2,B,1,T', '3,R,0,L']
+    # 5. L
+    # [3>]
+    # [0>][1>][2>]
+    # connections: ['1,B,0,T', '2,B,1,T', '3,R,0,L']
 
-# 6. J (mirrored L)
-# [0>][1>][2>]
-# [3>]
-# connections: ['1,B,0,T', '2,B,1,T', '3,L,0,R']
+    # 6. J (mirrored L)
+    # [0>][1>][2>]
+    # [3>]
+    # connections: ['1,B,0,T', '2,B,1,T', '3,L,0,R']
 
-# 7. T
-# [1>]
-# [0>][3>]
-# [2>]
-# connections: ['1,R,0,L', '2,L,0,R', '3,B,0,T']
+    # 7. T
+    # [1>]
+    # [0>][3>]
+    # [2>]
+    # connections: ['1,R,0,L', '2,L,0,R', '3,B,0,T']
 
-# 8. S
-#     [2>][3>]
-# [0>][1>]
-# connections: ['1,B,0,T', '2,R,1,L', '3,B,2,T']
+    # 8. S
+    #     [2>][3>]
+    # [0>][1>]
+    # connections: ['1,B,0,T', '2,R,1,L', '3,B,2,T']
 
-# 9. Z
-# [0>][1>]
-#     [2>][3>]
-# connections: ['1,B,0,T', '2,L,1,R', '3,B,2,T']
+    # 9. Z
+    # [0>][1>]
+    #     [2>][3>]
+    # connections: ['1,B,0,T', '2,L,1,R', '3,B,2,T']
 
-# 10. L with mixed headings (only front/back docks)
-# [3^]
-# [2^]
-# [0>][1>]
-# connections: ['1,B,0,T', '2,B,0,L', '3,B,2,T']
+    # 10. L with mixed headings (only front/back docks)
+    # [3^]
+    # [2^]
+    # [0>][1>]
+    # connections: ['1,B,0,T', '2,B,0,L', '3,B,2,T']

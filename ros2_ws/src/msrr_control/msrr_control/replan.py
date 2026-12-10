@@ -14,8 +14,9 @@ module is now to its pre-dock point. The new route avoids
   - stuck only: the waypoint the module was stuck on (treated as blocked).
 If no route avoids all of that, the other modules and the stuck waypoint are
 dropped and it tries again. Each trigger has its own budget per module
-(`max_replans`, `max_offtrack_replans`); when it is used up the Replanner gives
-up (returns None).
+(`max_replans`, `max_offtrack_replans`, `max_collision_replans`); when it is used
+up the Replanner gives up (returns None). 'collision' replans come from algo_node
+after a module drove into another one and backed off.
 
 This is not obstacle avoidance: nothing is sensed, a blockage is only inferred
 from the module not making progress.
@@ -69,10 +70,12 @@ def off_track(pose, seg_start, seg_end, max_offset):
 
 class Replanner:
 
-    def __init__(self, grid, slots, max_replans=3, max_offtrack_replans=10):
+    def __init__(self, grid, slots, max_replans=3, max_offtrack_replans=10,
+                 max_collision_replans=5):
         """grid: navigation.Grid. slots: slot -> pose in the root frame (topology.unfold)."""
         self.grid = grid
-        self.limit = {'stuck': max_replans, 'off_track': max_offtrack_replans}
+        self.limit = {'stuck': max_replans, 'off_track': max_offtrack_replans,
+                      'collision': max_collision_replans}
         self.slot_node = {s: (round(p[0] / grid.cell), round(p[1] / grid.cell))
                           for s, p in slots.items()}
         self.count = {}                   # (module, reason) -> replans so far
@@ -87,7 +90,7 @@ class Replanner:
         stuck_target: world (x, y) of the waypoint the module could not reach, or None
                       (off track: nothing is in the way, so no node is blocked for it).
         filled_slots: slots already assembled. other_poses: poses of every other module.
-        reason: 'stuck' or 'off_track', each counted against its own budget.
+        reason: 'stuck', 'off_track' or 'collision', each counted against its own budget.
         """
         n = self.used(module, reason)
         if n >= self.limit[reason]:

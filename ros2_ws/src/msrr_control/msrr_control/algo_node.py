@@ -28,7 +28,14 @@ that frame (the anchor) is fitted to where the root and the modules docked so fa
 really are, and the round's routes are planned from the modules' current poses. If
 the structure moves more than reanchor_distance / reanchor_angle during a round,
 goals and routes are redone and moving modules navigate again.
-Moving modules do not avoid each other yet.
+Collisions: a module driving forward in navigate with another module closer than
+collision_distance in front of it (within collision_cone of its heading) has hit
+it. It goes to
+  backoff   reverse for backoff_time, then replan (reason 'collision'), while the
+            module it hit pauses if that one was navigating. If it touches a module
+            in the direction it is backing off, it flips direction (at most
+            max_backoff_flips times); boxed in front and back, it replans at once.
+Moving modules do not otherwise avoid each other.
 """
 from collections import deque
 import math
@@ -55,6 +62,8 @@ PHASE_COLOR = {
     'adjust': (1.0, 0.6, 0.0),
     'approach': (1.0, 0.85, 0.0),
     'wheel_dock': (0.8, 0.3, 1.0),
+    'backoff': (0.0, 0.8, 1.0),
+    'paused': (0.4, 0.4, 1.0),
     'done': (0.2, 0.8, 0.2),
     'failed': (1.0, 0.1, 0.1),
     'stale': (1.0, 0.1, 0.1),
@@ -114,6 +123,13 @@ class AlgoNode(Node):
         self.declare_parameter('max_replans', 3)            # per module, then it is failed
         self.declare_parameter('offtrack_distance', 0.03)   # m sideways off the route; 0 = off
         self.declare_parameter('max_offtrack_replans', 10)  # per module, then it is failed
+        self.declare_parameter('collision_distance', 0.12)  # m centre-to-centre = a hit
+        #                                                     (docked: module_width); 0 = off
+        self.declare_parameter('collision_cone', 0.785)     # rad either side of the driving
+        #                                                     direction looked at for a hit
+        self.declare_parameter('backoff_time', 1.0)         # s driven away after a hit
+        self.declare_parameter('max_backoff_flips', 2)      # direction flips per backoff
+        self.declare_parameter('max_collision_replans', 5)  # per module, then it is failed
         self.declare_parameter('reanchor_distance', 0.02)   # m the assembled structure may move
         self.declare_parameter('reanchor_angle', 0.1)       # rad  before goals and routes are
         #                                                     redone mid-round; 0 = off
@@ -150,6 +166,11 @@ class AlgoNode(Node):
         self.max_replans = self.get_parameter('max_replans').value
         self.offtrack_distance = self.get_parameter('offtrack_distance').value
         self.max_offtrack_replans = self.get_parameter('max_offtrack_replans').value
+        self.collision_distance = self.get_parameter('collision_distance').value
+        self.collision_cone = self.get_parameter('collision_cone').value
+        self.backoff_time = self.get_parameter('backoff_time').value
+        self.max_backoff_flips = self.get_parameter('max_backoff_flips').value
+        self.max_collision_replans = self.get_parameter('max_collision_replans').value
         self.reanchor_distance = self.get_parameter('reanchor_distance').value
         self.reanchor_angle = self.get_parameter('reanchor_angle').value
         self.reanchor_window = self.get_parameter('reanchor_window').value
@@ -217,7 +238,7 @@ class AlgoNode(Node):
                       for tasks in self.rounds for t in tasks}
         self.apply_anchor(modules[m_root])
         self.replanner = Replanner(self.nav_grid, slots, self.max_replans,
-                                   self.max_offtrack_replans)
+                                   self.max_offtrack_replans, self.max_collision_replans)
 
         self.slot_round = {root: -1}
         for i, tasks in enumerate(self.rounds):
@@ -378,6 +399,11 @@ class AlgoNode(Node):
         pose = self.poses[m]
         cmd = Twist()
 
+        if m in self.paused():
+            if self.stuck is not None:
+                self.stuck.reset(m)   # waiting for the module that hit it is not being stuck
+            return cmd
+
         if st['phase'] == 'navigate':
             route = self.routes[m]
             last = st['wp'] == len(route) - 1
@@ -399,7 +425,14 @@ class AlgoNode(Node):
                 if offset is not None:
                     self.replan(task, st, None, 'off_track', offset)
                     return cmd
-            return self.drive_to(pose, target, slow_down=last)
+            cmd = self.drive_to(pose, target, slow_down=last)
+            hit = self.contact(m, pose, +1.0) if cmd.linear.x > 0.0 else None
+            if hit is not None:
+                return self.backoff_start(task, st, hit)
+            return cmd
+
+        if st['phase'] == 'backoff':
+            return self.backoff_step(task, st)
 
         if st['phase'] == 'adjust':
             err = wrap_angle(task.goal[2] - pose[2])
@@ -470,9 +503,67 @@ class AlgoNode(Node):
                                f'({st["dock_retries"]}/{self.max_dock_retries})')
         return Twist()
 
+    # ------------------------------------------------------------ collision -> backoff
+    def contact(self, m, pose, direction):
+        """Closest other module touching m in front (direction +1) or behind (-1), or None."""
+        if self.collision_distance <= 0.0:
+            return None
+        x, y, yaw = pose
+        facing = yaw if direction > 0.0 else yaw + math.pi
+        best = None
+        for o, (ox, oy, _) in self.poses.items():
+            d = math.hypot(ox - x, oy - y)
+            if o == m or d >= self.collision_distance:
+                continue
+            if abs(wrap_angle(math.atan2(oy - y, ox - x) - facing)) > self.collision_cone:
+                continue
+            if best is None or d < best[1]:
+                best = (o, d)
+        return None if best is None else best[0]
+
+    def paused(self):
+        """Navigating modules hit by a module that is backing off: they wait for it."""
+        return {st['blocker'] for st in self.state.values()
+                if st['phase'] == 'backoff'
+                and self.state.get(st['blocker'], {}).get('phase') in ('navigate', 'adjust')}
+
+    def backoff_start(self, task, st, hit):
+        m = task.action[0]
+        st.update(phase='backoff', backoff_dir=-1.0, blocker=hit, flips=0,
+                  backoff_until=self.now() + self.backoff_time)
+        self.get_logger().warn(f'{m} hit {hit}: backing off')
+        return Twist()
+
+    def backoff_step(self, task, st):
+        """Drive away from the module hit; flip if that runs into another one."""
+        m = task.action[0]
+        pose = self.poses[m]
+        d = st['backoff_dir']
+        ahead = self.contact(m, pose, d)         # in the direction it is backing off
+        if ahead is not None:
+            if self.contact(m, pose, -d) is not None:
+                return self.backoff_end(task, st, 'boxed in front and back')
+            if st['flips'] >= self.max_backoff_flips:
+                return self.backoff_end(task, st, 'too many direction flips')
+            st.update(backoff_dir=-d, blocker=ahead, flips=st['flips'] + 1,
+                      backoff_until=self.now() + self.backoff_time)
+            self.get_logger().warn(f'{m} hit {ahead} while backing off: going '
+                                   f'{"forward" if -d > 0.0 else "backward"}')
+            return Twist()
+        if self.now() >= st['backoff_until']:
+            return self.backoff_end(task, st, 'backed off')
+        cmd = Twist()
+        cmd.linear.x = d * self.max_linear
+        return cmd
+
+    def backoff_end(self, task, st, why):
+        st['phase'] = 'navigate'
+        self.replan(task, st, None, 'collision', why=why)
+        return Twist()
+
     # ------------------------------------------------------------ stuck -> replan
-    def replan(self, task, st, stuck_target, reason, offset=0.0):
-        """reason 'stuck' (stuck_target = waypoint it could not reach) or 'off_track'."""
+    def replan(self, task, st, stuck_target, reason, offset=0.0, why=''):
+        """Reason 'stuck' (stuck_target: waypoint not reached), 'off_track' or 'collision'."""
         m = task.action[0]
         filled = {self.root} | {self.slot_of[t.action[0]]
                                 for tasks in self.rounds[:self.round_idx] for t in tasks}
@@ -481,15 +572,19 @@ class AlgoNode(Node):
                                       filled, others, reason)
         if self.stuck is not None:
             self.stuck.reset(m)
-        what = (f'stuck near {tuple(round(c, 3) for c in stuck_target)}' if reason == 'stuck'
-                else f'off track by {offset:.3f} m')
+        if reason == 'stuck':
+            what = f'stuck near {tuple(round(c, 3) for c in stuck_target)}'
+        elif reason == 'collision':
+            what = f'collision with {st.get("blocker")} ({why})'
+        else:
+            what = f'off track by {offset:.3f} m'
         if route is None:
             st['phase'] = 'failed'
             self.get_logger().error(f'{m} {what} and no {reason} replan left: failed')
             return
         self.routes[m] = route
         st['wp'] = 0
-        limit = self.max_replans if reason == 'stuck' else self.max_offtrack_replans
+        limit = self.replanner.limit[reason]
         self.get_logger().warn(f'{m} {what}: replanned '
                                f'({self.replanner.used(m, reason)}/{limit}), '
                                f'{len(route)} waypoints')
@@ -586,10 +681,12 @@ class AlgoNode(Node):
         w = self.width
 
         # modules, at the pose the controller is using
+        paused = self.paused()
         for i, m in enumerate(self.modules):
             if m not in self.poses:
                 continue
-            phase = 'stale' if m in stale else self.state.get(m, {}).get('phase', 'wait')
+            phase = ('stale' if m in stale else 'paused' if m in paused
+                     else self.state.get(m, {}).get('phase', 'wait'))
             color = PHASE_COLOR.get(phase, (0.6, 0.6, 0.6))
             body = self.marker('modules', i, Marker.CUBE, color, 0.8, self.poses[m], 0.015)
             body.scale.x, body.scale.y, body.scale.z = 0.95 * w, 0.95 * w, 0.03

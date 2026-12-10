@@ -25,6 +25,11 @@ algo_node:
     max_replans: 3                  # per module, then it is marked failed
     offtrack_distance: 0.03         # m sideways off the route (wheel slip) -> replan; 0 = off
     max_offtrack_replans: 10        # per module, then it is marked failed
+    collision_distance: 0.12        # m centre-to-centre in front = hit -> back off, replan; 0 = off
+    collision_cone: 0.785           # rad either side of the driving direction (45 deg)
+    backoff_time: 1.0               # s driven away after a hit (~5 cm at max_linear)
+    max_backoff_flips: 2            # hit again while backing off -> reverse direction, this often
+    max_collision_replans: 5        # per module, then it is marked failed
     reanchor_distance: 0.02         # m the assembled structure may move mid-round before
     reanchor_angle: 0.1             # rad  goals and routes are redone; 0 = off
     reanchor_window: 1.0            # s, move judged on the median over this window; 0 = off
